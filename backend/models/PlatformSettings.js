@@ -49,6 +49,8 @@ const platformSettingsSchema = new mongoose.Schema(
       buttonText: { type: String, default: 'View All Partners', maxlength: 40 },
       maxPartners: { type: Number, default: 6, min: 1, max: 10 }
     },
+    /** Message a partner sends to a lead from the WhatsApp button. {placeholders} are filled per enquiry */
+    leadWhatsAppTemplate: { type: String, default: "", maxlength: 3000 },
     /** User app: show properties within this many km of the user's live location */
     nearbySearchRadiusKm: {
       type: Number,

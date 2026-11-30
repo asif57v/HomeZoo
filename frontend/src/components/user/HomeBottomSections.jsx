@@ -28,6 +28,22 @@ import { useNavigate } from 'react-router-dom';
 import { propertyService } from '../../services/apiService';
 import { API_BASE_URL } from '../../config/apiConfig';
 
+// Partner card themes — kept identical to the mobile app (mobile-user/src/components/home/HomeBottomSections.jsx)
+const APP_CARD_THEMES = {
+    diamond: { bg: ['#1C2F8F', '#060B2D', '#03051A'], border: '#7B3FFB', badge: ['#1C2F8F', '#7B3FFB', '#E94CFF'], text: '#fff', sub: '#C4B5FD', accent: '#39D5FF', quote: 'rgba(11,19,66,0.7)', dark: true },
+    gold: { bg: ['#EAB031', '#FCE38A', '#D59821'], border: '#FEEAA7', badge: ['#FFF0B3', '#FCE38A', '#FCE38A'], text: '#523600', sub: '#7A5200', accent: '#8F6100', quote: 'rgba(255,240,179,0.6)', dark: false },
+    platinum: { bg: ['#F8FAFC', '#EEF2FF', '#FAF5FF'], border: '#C7D2FE', badge: ['#E0E7FF', '#E0E7FF', '#E0E7FF'], text: '#1e1b4b', sub: '#4f46e5', accent: '#6366f1', quote: 'rgba(255,255,255,0.9)', dark: false },
+    silver: { bg: ['#021035', '#041A52', '#010927'], border: '#3b82f6', badge: ['#0B256B', '#0B256B', '#0B256B'], text: '#fff', sub: '#93c5fd', accent: '#1B55E2', quote: 'rgba(6,24,71,0.9)', dark: true },
+};
+const appCardTheme = (tier, name) => {
+    const t = (tier || name || '').toLowerCase();
+    if (t.includes('diamond')) return { ...APP_CARD_THEMES.diamond, label: name ? `\💎 ${name}` : '\💎 ELITE DIAMOND PACK' };
+    if (t.includes('gold')) return { ...APP_CARD_THEMES.gold, label: name || 'ELITE GOLD PACK' };
+    if (t.includes('platinum')) return { ...APP_CARD_THEMES.platinum, label: name || 'PLATINUM PACK' };
+    return { ...APP_CARD_THEMES.silver, label: name || 'STARTER SILVER PACK' };
+};
+
+
 // beforeApp: optional node rendered just above the "Download our app" banner
 const HomeBottomSections = ({ beforeApp = null }) => {
     const navigate = useNavigate();
@@ -90,90 +106,6 @@ const HomeBottomSections = ({ beforeApp = null }) => {
         fetchPartners();
         fetchNews();
     }, []);
-
-    // Dynamic Package-Based Theming Helper
-    const getPackageTheme = (planTier, planName) => {
-        const tier = (planTier || planName || '').toLowerCase();
-
-        if (tier.includes('diamond')) {
-            return {
-                badgeLabel: planName ? `💎 ${planName}` : '💎 ELITE DIAMOND PACK',
-                cardBg: 'bg-[radial-gradient(ellipse_at_top_left,#1C2F8F_0%,#060B2D_60%,#03051A_100%)]',
-                borderColor: 'border-2 border-[#7B3FFB]/80 hover:border-[#E94CFF]',
-                glowShadow: 'shadow-[0_15px_50px_-10px_rgba(123,63,251,0.45)] hover:shadow-[0_20px_60px_0px_rgba(233,76,255,0.6)]',
-                badgeStyle: 'bg-gradient-to-r from-[#1C2F8F] via-[#7B3FFB] to-[#E94CFF] text-white border-[#E94CFF]/50 shadow-[0_0_15px_rgba(233,76,255,0.4)] backdrop-blur-md font-extrabold',
-                accentColor: '#E94CFF',
-                profileRing: 'ring-4 ring-[#39D5FF]/40 border-2 border-[#E94CFF] shadow-[0_0_20px_rgba(233,76,255,0.6)]',
-                quoteBg: 'bg-[#0B1342]/70 border-[#39D5FF]/30 shadow-[inset_0_1px_15px_rgba(28,47,143,0.5)] backdrop-blur-md',
-                quoteIconColor: 'text-[#7B3FFB]',
-                buttonGradient: 'from-[#1C2F8F] via-[#7B3FFB] to-[#E94CFF] hover:from-[#253EC2] hover:via-[#8E54FF] hover:to-[#EF6CFF] shadow-[0_6px_30px_rgba(233,76,255,0.55)] border border-[#E94CFF]/40',
-                isDark: true,
-                subTextColor: 'text-[#C4B5FD]',
-                locationIconColor: 'text-[#39D5FF]',
-                statLabelColor: 'text-[#C4B5FD]',
-                ratingBg: 'bg-[#1C2F8F]/50 backdrop-blur-md border border-[#39D5FF]/40 text-white shadow-md',
-                ratingCountColor: 'text-[#39D5FF]',
-                dividerColor: 'bg-gradient-to-r from-transparent via-[#7B3FFB]/60 to-transparent',
-                hasDiamondPattern: true,
-                cardRadius: 'rounded-[28px]'
-            };
-        }
-
-        if (tier.includes('gold')) {
-            return {
-                badgeLabel: planName || 'ELITE GOLD PACK',
-                cardBg: 'bg-gradient-to-br from-[#EAB031] via-[#FCE38A] to-[#D59821]',
-                borderColor: 'border-[#FEEAA7] hover:border-white',
-                glowShadow: 'shadow-[0_15px_40px_-10px_rgba(213,152,33,0.55)] hover:shadow-[0_20px_50px_-10px_rgba(213,152,33,0.7)]',
-                badgeStyle: 'bg-gradient-to-r from-[#FFF0B3] to-[#FCE38A] text-[#7A5200] border-[#D59821]/40 shadow-sm font-extrabold',
-                accentColor: '#8F6100',
-                profileRing: 'ring-4 ring-[#FFF0B3]/70 border-2 border-[#D59821] shadow-[0_0_20px_rgba(213,152,33,0.5)]',
-                quoteBg: 'bg-gradient-to-br from-[#FFF0B3]/60 to-[#EAB031]/30 border-[#FFF0B3]/80 shadow-[inset_0_1px_10px_rgba(213,152,33,0.3)]',
-                quoteIconColor: 'text-[#8F6100]',
-                buttonGradient: 'from-[#A36F00] via-[#C98A00] to-[#8F6100] hover:from-[#8F6100] hover:to-[#6E4B00] shadow-[0_6px_20px_rgba(143,97,0,0.5)] border border-[#FCE38A]/50 !text-white',
-                isDark: false,
-                subTextColor: 'text-[#7A5200]',
-                locationIconColor: 'text-[#8F6100]',
-                statLabelColor: 'text-[#8F6100]',
-                ratingBg: 'bg-gradient-to-r from-[#FFF0B3] to-[#FCE38A] border border-[#D59821]/30 text-[#7A5200] shadow-md',
-                ratingCountColor: 'text-[#8F6100]',
-                dividerColor: 'bg-[#D59821]/40',
-                hasDiamondPattern: false,
-            };
-        }
-
-        if (tier.includes('platinum')) {
-            return {
-                badgeLabel: planName || 'PLATINUM PACK',
-                cardBg: 'bg-gradient-to-br from-slate-50 via-indigo-50/30 to-purple-50/40',
-                borderColor: 'border-indigo-200/80 hover:border-indigo-300/90',
-                glowShadow: 'shadow-[0_10px_35px_-8px_rgba(99,102,241,0.12)] hover:shadow-[0_20px_50px_-10px_rgba(99,102,241,0.25)]',
-                badgeStyle: 'bg-indigo-500/10 text-indigo-900 border-indigo-200/90',
-                accentColor: '#E5E4E2',
-                profileRing: 'ring-indigo-200/90 group-hover:ring-indigo-400/80',
-                quoteBg: 'bg-white/90 border-indigo-100/90 shadow-xs',
-                quoteIconColor: 'text-indigo-500',
-                buttonGradient: 'from-indigo-600 via-indigo-700 to-slate-900 hover:from-indigo-500 hover:to-black shadow-indigo-500/25',
-                hasDiamondPattern: false,
-            };
-        }
-
-        // Default / Starter Silver Pack - Dark Glowing Blue Theme (Image 2)
-        return {
-            badgeLabel: planName || 'STARTER SILVER PACK',
-            cardBg: 'bg-gradient-to-br from-[#021035] via-[#041A52] to-[#010927]',
-            borderColor: 'border-2 border-blue-500/80 hover:border-blue-400',
-            glowShadow: 'shadow-[0_0_35px_rgba(27,85,226,0.45)] hover:shadow-[0_0_55px_rgba(37,99,235,0.7)]',
-            badgeStyle: 'bg-[#0B256B] text-blue-300 border-blue-600/80',
-            accentColor: '#1B55E2',
-            profileRing: 'ring-blue-500/50 border-blue-500',
-            quoteBg: 'bg-[#061847]/90 border-blue-600/60 shadow-inner',
-            quoteIconColor: 'text-blue-400',
-            buttonGradient: 'from-[#1B55E2] via-[#2563EB] to-[#1D4ED8] hover:from-[#2563EB] hover:to-[#1E40AF] shadow-[0_4px_25px_rgba(27,85,226,0.7)] border border-blue-400/40',
-            isDark: true,
-            hasDiamondPattern: false,
-        };
-    };
 
     // Only partners added by the admin (Top Rated Partners) are shown
     const displayPartners = partners.slice(0, partnersSection?.maxPartners || 6);
@@ -278,194 +210,73 @@ const HomeBottomSections = ({ beforeApp = null }) => {
 
                 <div className="flex overflow-x-auto md:grid md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6 pb-4 md:pb-0 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {displayPartners.map((partner, idx) => {
-                        const theme = getPackageTheme(partner.plan?.tier, partner.plan?.name);
-
-                        if (partner.plan?.tier === 'gold') {
-                            return (
-                                <motion.div
-                                    key={partner._id || idx}
-                                    whileHover={{ y: -5 }}
-                                    transition={{ duration: 0.2, ease: "easeOut" }}
-                                    onClick={() => navigate(`/partners/${partner._id}`)}
-                                    className="group relative w-[76vw] max-w-[265px] sm:max-w-[285px] md:w-auto md:max-w-none shrink-0 md:shrink snap-start rounded-[14px] md:rounded-[20px] p-3 md:p-5 border border-[#FFE173] bg-gradient-to-br from-[#E8AE2E] via-[#FCE38A] to-[#D59821] shadow-[0_10px_28px_-8px_rgba(213,152,33,0.5)] md:shadow-[0_15px_40px_-10px_rgba(213,152,33,0.55)] hover:shadow-[0_20px_50px_-10px_rgba(213,152,33,0.7)] transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden backdrop-blur-md"
-                                >
-                                    <div className="absolute top-0 right-0 w-24 md:w-32 h-24 md:h-32 bg-white/10 blur-xl rounded-full rounded-tr-none"></div>
-                                    <div className="absolute bottom-0 left-0 w-32 md:w-40 h-16 md:h-20 bg-white/20 blur-xl rounded-t-full"></div>
-                                    
-                                    {/* Top Section */}
-                                    <div className="flex gap-2.5 md:gap-4 items-center relative z-10">
-                                        {/* Golden Badge */}
-                                        <div className="w-[58px] h-[58px] md:w-[78px] md:h-[78px] shrink-0 relative flex flex-col items-center justify-center bg-gradient-to-b from-[#FFF0B3] via-[#FCE38A] to-[#D59821] rounded-full border-[2px] md:border-[3px] border-[#FFF0B3] shadow-[0_3px_10px_rgba(163,111,0,0.45)] md:shadow-[0_5px_15px_rgba(163,111,0,0.5)]">
-                                            <div className="absolute inset-0.5 md:inset-1 rounded-full border border-dashed border-[#A36F00]/40"></div>
-                                            <div className="flex flex-col items-center z-10 text-[#7A5200]">
-                                                <svg className="w-4 h-4 md:w-5 md:h-5 mb-0.5 fill-[#A36F00]" viewBox="0 0 24 24"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
-                                                <span className="font-black text-[9px] md:text-[11.5px] leading-none text-[#523600]">GOLD</span>
-                                                <span className="font-bold text-[6px] md:text-[7px] tracking-widest text-[#7A5200]">PARTNER</span>
-                                                <div className="flex gap-0.5 mt-0.5">
-                                                    <Star className="w-2 h-2 md:w-2.5 md:h-2.5 fill-[#523600] text-[#523600]" />
-                                                    <Star className="w-2 h-2 md:w-2.5 md:h-2.5 fill-[#523600] text-[#523600]" />
-                                                    <Star className="w-2 h-2 md:w-2.5 md:h-2.5 fill-[#523600] text-[#523600]" />
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Right Details */}
-                                        <div className="flex-1 min-w-0">
-                                            <h3 className="font-extrabold text-[#523600] text-sm sm:text-[15px] md:text-lg lg:text-xl flex items-center gap-1.5 tracking-tight leading-tight">
-                                                <span className="break-words">{partner.name}</span>
-                                                <BadgeCheck className="w-4 h-4 md:w-5 md:h-5 text-[#A36F00] fill-[#FFF0B3] shrink-0" />
-                                            </h3>
-                                            <div className="mt-1 md:mt-1.5 inline-flex items-center gap-1 md:gap-1.5 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded md:rounded-[4px] bg-gradient-to-r from-[#FFF0B3] to-[#FCE38A] border border-[#D59821]/40 shadow-xs max-w-full">
-                                                <Sparkles className="w-2.5 h-2.5 text-[#8F6100] shrink-0" />
-                                                <span className="text-[8.5px] md:text-[10px] font-black uppercase text-[#523600] tracking-wider whitespace-nowrap">{partner.plan?.name || 'PROFESSIONAL GOLD PACK'}</span>
-                                            </div>
-                                            {partner.tagline && (
-                                                <p className="text-[9.5px] md:text-xs font-semibold text-[#6E4B00] leading-tight md:leading-snug mt-1 md:mt-2 line-clamp-2">
-                                                    {partner.tagline}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Middle Stats Pill */}
-                                    <div className="mt-2.5 md:mt-4 py-1.5 px-2.5 md:py-2.5 md:px-3.5 rounded-lg md:rounded-xl bg-gradient-to-br from-[#FDF2CB] to-[#F1D273] shadow-[0_2px_6px_rgba(163,111,0,0.12)] md:shadow-[0_2px_8px_rgba(163,111,0,0.15)] flex items-center justify-between border border-[#FFF0B3] relative z-10">
-                                        <div className="flex-1 flex items-center justify-center border-r border-[#C98A00]/30 gap-2 md:gap-3">
-                                            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 text-[#734D00] shrink-0" />
-                                            <div className="flex flex-col">
-                                                <span className="text-[#8F6100] font-extrabold uppercase text-[7.5px] md:text-[8.5px] tracking-wider">Experience</span>
-                                                <span className="text-[#3A2600] font-black text-xs md:text-sm leading-tight">{partner.experienceYears || 0}+ Yrs</span>
-                                            </div>
-                                        </div>
-                                        <div className="flex-1 flex items-center justify-center gap-2 md:gap-3">
-                                            <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 text-[#734D00] shrink-0" />
-                                            <div className="flex flex-col">
-                                                <span className="text-[#8F6100] font-extrabold uppercase text-[7.5px] md:text-[8.5px] tracking-wider">Listings</span>
-                                                <span className="text-[#3A2600] font-black text-xs md:text-sm leading-tight">{partner.totalListings || 0}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Top Rated & Button */}
-                                    <div className="mt-2 md:mt-3.5 relative z-10">
-                                        <div className="inline-flex items-center gap-1 bg-[#FDF2CB] text-[#523600] text-[8px] md:text-[9.5px] font-extrabold px-1.5 py-0.5 md:px-2 md:py-1 rounded shadow-xs mb-1.5 md:mb-2 border border-[#F1D273]/50">
-                                            <Star className="w-2 h-2 fill-[#C98A00] text-[#C98A00]" />
-                                            <span className="uppercase tracking-wide">Top Rated</span>
-                                        </div>
-                                        <button 
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                navigate(`/partners/${partner._id}`);
-                                            }}
-                                            className="w-full py-2 md:py-3 rounded-lg md:rounded-[10px] bg-gradient-to-b from-[#D4981C] via-[#A66F00] to-[#784E00] text-white font-extrabold text-xs md:text-sm shadow-[0_4px_12px_rgba(80,50,0,0.35)] md:shadow-[0_5px_15px_rgba(80,50,0,0.4)] flex items-center justify-center gap-2 hover:from-[#B58217] hover:to-[#5C3B00] transition-colors border border-[#FEEAA7]/30 border-t-[#FFF0B3]/50 active:scale-[0.98]"
-                                        >
-                                            <Phone className="w-3.5 h-3.5 md:w-4 md:h-4" />
-                                            <span>Show Contact</span>
-                                        </button>
-                                    </div>
-                                </motion.div>
-                            );
-                        }
-
+                        // Same look as the mobile app's partner cards (APP_CARD_THEMES above)
+                        const th = appCardTheme(partner.plan?.tier, partner.plan?.name);
+                        const grad = (c, dir = '135deg') => `linear-gradient(${dir}, ${c.join(', ')})`;
                         return (
                             <motion.div
                                 key={partner._id || idx}
                                 whileHover={{ y: -4 }}
                                 transition={{ duration: 0.2, ease: "easeOut" }}
-                                onClick={() => navigate(`/partners/${partner._id}`)}
-                                className={`group relative w-[76vw] max-w-[265px] sm:max-w-[285px] md:w-auto md:max-w-none shrink-0 md:shrink snap-start 
-                                    ${theme.cardRadius || 'rounded-[16px]'} p-3 border ${theme.borderColor} ${theme.cardBg} ${theme.glowShadow} 
-                                    transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden backdrop-blur-md`}
+                                onClick={() => partner._id && navigate(`/partners/${partner._id}`)}
+                                style={{ background: grad(th.bg), borderColor: th.border }}
+                                className="relative w-[76vw] max-w-[340px] md:w-auto md:max-w-none shrink-0 md:shrink snap-start rounded-[20px] p-3 md:p-4 border-2 flex flex-col gap-2 md:gap-3 cursor-pointer shadow-md hover:shadow-xl transition-shadow duration-300"
                             >
-                                {/* Subtle Crystal/Diamond Grid Pattern for Diamond Pack */}
-                                {theme.hasDiamondPattern && (
-                                    <div className="absolute inset-0 opacity-[0.08] pointer-events-none bg-[radial-gradient(#39D5FF_1px,transparent_1px)] [background-size:20px_20px]" />
-                                )}
-
-                                <div>
-                                    {/* Profile Section */}
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                                            {/* Profile Avatar */}
-                                            <div className={`relative w-8 h-8 md:w-11 md:h-11 rounded-full overflow-hidden ${theme.isDark ? 'bg-[#060B2D] border border-[#E94CFF]' : 'bg-white border border-white'} shrink-0 ring-2 ${theme.profileRing} transition-all duration-300`}>
-                                                {partner.profileImage ? (
-                                                    <img src={partner.profileImage} alt={partner.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                                                ) : (
-                                                    <div className={`w-full h-full flex items-center justify-center ${theme.isDark ? 'bg-[#060B2D] text-[#39D5FF]' : 'bg-slate-100 text-slate-400'}`}>
-                                                        <User size={18} />
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            {/* Partner Info */}
-                                            <div className="flex-1 min-w-0">
-                                                <h3 className={`font-extrabold ${theme.isDark ? 'text-white group-hover:text-[#39D5FF]' : 'text-slate-900 group-hover:text-blue-600'} text-xs sm:text-[13px] md:text-sm lg:text-base flex items-center gap-1.5 tracking-tight leading-tight transition-colors`}>
-                                                    <span className="break-words">{partner.name}</span>
-                                                    <BadgeCheck className={`w-3.5 h-3.5 ${theme.isDark ? 'text-[#39D5FF] fill-[#1C2F8F]' : 'text-blue-500 fill-blue-50'} shrink-0 inline-block`} />
-                                                </h3>
-
-                                                <div className="mt-0.5 flex items-center gap-1 flex-wrap">
-                                                    <span className={`text-[7.5px] font-extrabold uppercase px-1.5 py-0.5 rounded border ${theme.badgeStyle} tracking-wider shadow-2xs whitespace-nowrap`}>
-                                                        {theme.badgeLabel}
-                                                    </span>
-                                                    {(partner.address?.city || partner.address?.locality) && (
-                                                        <span className={`flex items-center gap-0.5 text-[9px] font-semibold ${theme.subTextColor || 'text-slate-500'} truncate`}>
-                                                            <MapPin className={`w-2.5 h-2.5 ${theme.locationIconColor || theme.subTextColor || 'text-slate-400'} shrink-0`} />
-                                                            <span className="truncate">{partner.address.locality || partner.address.city}</span>
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
+                                <div className="flex items-center gap-2 md:gap-3">
+                                    <div
+                                        className="w-12 h-12 md:w-14 md:h-14 rounded-full overflow-hidden border-2 bg-white flex items-center justify-center shrink-0"
+                                        style={{ borderColor: th.accent }}
+                                    >
+                                        {partner.profileImage ? (
+                                            <img src={partner.profileImage} alt={partner.name} className="w-full h-full object-cover" />
+                                        ) : (
+                                            <User size={22} className="text-slate-400" />
+                                        )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="font-extrabold text-[13px] md:text-base truncate" style={{ color: th.text }}>{partner.name}</span>
+                                            <BadgeCheck className="w-[15px] h-[15px] md:w-[18px] md:h-[18px] shrink-0" style={{ color: th.accent }} />
                                         </div>
-
-                                        {/* Top Right Rating Badge */}
-                                        <div className="shrink-0">
-                                            <div className={`inline-flex items-center gap-0.5 ${theme.ratingBg || 'bg-amber-50/95 border-amber-200/80 text-amber-950'} backdrop-blur-md font-black text-[9px] px-1.5 py-0.5 rounded-full border`}>
-                                                <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400 shrink-0" />
-                                                <span>{partner.rating}</span>
-                                            </div>
+                                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                            <span
+                                                className="px-1.5 py-0.5 rounded text-[7.5px] md:text-[9px] font-extrabold whitespace-nowrap"
+                                                style={{ background: grad(th.badge, '90deg'), color: th.dark ? '#fff' : th.sub }}
+                                            >
+                                                {th.label}
+                                            </span>
+                                            {(partner.address?.city || partner.address?.locality) && (
+                                                <span className="flex items-center gap-0.5 text-[9px] md:text-[11px] font-semibold min-w-0" style={{ color: th.sub }}>
+                                                    <MapPin className="w-2.5 h-2.5 md:w-3 md:h-3 shrink-0" style={{ color: th.accent }} />
+                                                    <span className="truncate">{partner.address.locality || partner.address.city}</span>
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
-
-                                    {/* Description / Quote Card */}
-                                    <div className={`mt-2 p-1.5 sm:p-2 rounded-lg border ${theme.quoteBg} flex items-start gap-1.5 transition-colors duration-300`}>
-                                        <Quote className={`w-3 h-3 ${theme.quoteIconColor} shrink-0 mt-0.5 rotate-180`} />
-                                        <p className={`text-[10px] font-semibold ${theme.isDark ? 'text-white' : 'text-slate-700'} leading-tight italic line-clamp-2`}>
-                                            "{partner.tagline || 'Trusted partner with complete knowledge about the locality.'}"
-                                        </p>
-                                    </div>
+                                    {Number(partner.rating) > 0 && (
+                                        <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/90 shrink-0">
+                                            <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                                            <span className="text-[9px] md:text-[10px] font-black text-amber-700">{Number(partner.rating).toFixed(1)}</span>
+                                        </div>
+                                    )}
                                 </div>
 
-                                {/* Bottom Section: Experience + Listings + Explore Profile Button */}
-                                <div className={`mt-2 pt-2 border-t ${theme.dividerColor ? 'border-purple-600/40' : 'border-slate-200/70'} flex items-center justify-between gap-2`}>
-                                    {/* Stats */}
-                                    <div className="flex items-center gap-2">
-                                        {/* Experience */}
-                                        <div className="flex flex-col items-start">
-                                            <span className={`${theme.statLabelColor || 'text-slate-400'} font-bold uppercase tracking-wider text-[7px]`}>Exp</span>
-                                            <span className={`${theme.isDark ? 'text-white' : 'text-slate-900'} font-black text-[10px] leading-tight`}>{partner.experienceYears || 0}+ Yrs</span>
-                                        </div>
-
-                                        {/* Divider */}
-                                        <div className={`h-4 w-[1px] ${theme.dividerColor || 'bg-slate-200/80'}`} />
-
-                                        {/* Active Listings */}
-                                        <div className="flex flex-col items-start">
-                                            <span className={`${theme.statLabelColor || 'text-slate-400'} font-bold uppercase tracking-wider text-[7px]`}>Listings</span>
-                                            <span className={`${theme.isDark ? 'text-white' : 'text-slate-900'} font-black text-[10px] leading-tight`}>{partner.totalListings || 0}</span>
-                                        </div>
+                                {partner.tagline && (
+                                    <div className="flex gap-1.5 p-2 rounded-lg" style={{ backgroundColor: th.quote }}>
+                                        <Quote className="w-3 h-3 shrink-0" style={{ color: th.accent }} />
+                                        <p className="flex-1 text-[10px] md:text-xs font-semibold line-clamp-3" style={{ color: th.text }}>"{partner.tagline}"</p>
                                     </div>
+                                )}
 
-                                    {/* Explore Profile Button */}
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            navigate(`/partners/${partner._id}`);
-                                        }}
-                                        className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r ${theme.buttonGradient} text-white font-extrabold text-[10px] shadow-sm transition-all duration-300 active:scale-95 group/btn shrink-0`}
-                                    >
-                                        <span className="whitespace-nowrap">Profile</span>
-                                        <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform shrink-0" />
-                                    </button>
+                                <div className="flex items-center gap-3.5 md:gap-5 pt-2 border-t border-white/15 mt-auto">
+                                    <div>
+                                        <div className="text-[7.5px] md:text-[9px] font-extrabold" style={{ color: th.sub }}>EXPERIENCE</div>
+                                        <div className="text-xs md:text-sm font-black" style={{ color: th.text }}>{partner.experienceYears || 0}+ Yrs</div>
+                                    </div>
+                                    <div>
+                                        <div className="text-[7.5px] md:text-[9px] font-extrabold" style={{ color: th.sub }}>LISTINGS</div>
+                                        <div className="text-xs md:text-sm font-black" style={{ color: th.text }}>{partner.totalListings || 0}</div>
+                                    </div>
                                 </div>
                             </motion.div>
                         );

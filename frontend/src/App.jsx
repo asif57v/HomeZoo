@@ -62,6 +62,7 @@ const AdminBookings = React.lazy(() => import('./app/admin/pages/AdminBookings')
 const AdminBookingDetail = React.lazy(() => import('./app/admin/pages/AdminBookingDetail'));
 const AdminPartners = React.lazy(() => import('./app/admin/pages/AdminPartners'));
 const AdminTopRatedPartners = React.lazy(() => import('./app/admin/pages/AdminTopRatedPartners'));
+const AdminLeadWhatsApp = React.lazy(() => import('./app/admin/pages/AdminLeadWhatsApp'));
 const AdminPartnerDetail = React.lazy(() => import('./app/admin/pages/AdminPartnerDetail'));
 const AdminReviews = React.lazy(() => import('./app/admin/pages/AdminReviews'));
 const AdminFinance = React.lazy(() => import('./pages/admin/FinanceAndPayoutsPage'));
@@ -537,6 +538,7 @@ function App() {
                 <Route path="bookings/:id" element={<AdminBookingDetail />} />
                 <Route path="partners" element={<AdminPartners />} />
                 <Route path="top-rated-partners" element={<AdminTopRatedPartners />} />
+                <Route path="whatsapp-lead-message" element={<AdminLeadWhatsApp />} />
                 <Route path="partners/:id" element={<AdminPartnerDetail />} />
                 <Route path="reviews" element={<AdminReviews />} />
                 <Route path="finance" element={<AdminFinance />} />

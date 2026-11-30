@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutDashboard, Users, Building2, Calendar, Wallet,
-    Settings, Bell, Search, LogOut, Menu, X, DollarSign, ClipboardCheck, Star, Tag, FileText, MessageSquare, CircleHelp, Home, LayoutGrid, CreditCard, Video, Clock, Image, LayoutTemplate, Shield, LifeBuoy, Info, Newspaper
+    Settings, Bell, Search, LogOut, Menu, X, DollarSign, ClipboardCheck, Star, Tag, FileText, MessageSquare, MessageCircle, CircleHelp, Home, LayoutGrid, CreditCard, Video, Clock, Image, LayoutTemplate, Shield, LifeBuoy, Info, Newspaper
 } from 'lucide-react';
 
 import logo from '../../../assets/rokologin-removebg-preview.png';
@@ -73,6 +73,7 @@ const AdminLayout = () => {
         { icon: Users, label: 'User Management', path: '/admin/users' },
         { icon: Building2, label: 'Partner Management', path: '/admin/partners' },
         { icon: Star, label: 'Top Rated Partners', path: '/admin/top-rated-partners' },
+        { icon: MessageCircle, label: 'WhatsApp Lead Message', path: '/admin/whatsapp-lead-message' },
         { icon: Home, label: 'Property Management', path: '/admin/properties' },
         { icon: LayoutGrid, label: 'Categories', path: '/admin/categories' },
         { icon: Calendar, label: 'Bookings', path: '/admin/bookings' },

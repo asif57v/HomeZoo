@@ -51,7 +51,7 @@ const Price = ({ price, formatted, suffix, size = 16, color = '#fff', suffixColo
 // Fallback lead source when the parent does not pass one
 const SCREEN_NAMES = { '/': 'Home', '/search': 'Search results', '/saved-places': 'Wishlist' };
 
-const PropertyCard = ({ property, data, style, isSaved: initialIsSaved, compact = false, variant = 'default', onSavedChange, source }) => {
+const PropertyCard = ({ property, data, style, isSaved: initialIsSaved, compact = false, variant = 'default', onSavedChange, source, imageHeight }) => {
   const router = useRouter();
   const pathname = usePathname();
   const { isTablet } = useResponsive();
@@ -160,9 +160,9 @@ const PropertyCard = ({ property, data, style, isSaved: initialIsSaved, compact 
     return (
       <TouchableOpacity activeOpacity={0.9} onPress={handleView} style={[{ borderRadius: 18, shadowColor: '#7C3AED', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3, marginVertical: 4 }, style]}>
         {/* Same violet -> indigo -> teal gradient frame as the rent tiles */}
-        <LinearGradient colors={['#C084FC', '#818CF8', '#5EEAD4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, padding: 1.5, flex: 1 }}>
-        <View style={{ borderRadius: 16.5, backgroundColor: '#fff', overflow: 'hidden', flex: 1 }}>
-        <View style={{ height: isTablet ? 170 : 128, backgroundColor: colors.gray100 }}>
+        <LinearGradient colors={['#C084FC', '#818CF8', '#5EEAD4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 18, paddingTop: 3, flex: 1 }}>
+        <View style={{ borderRadius: 18, backgroundColor: '#fff', overflow: 'hidden', flex: 1 }}>
+        <View style={{ height: imageHeight || (isTablet ? 140 : 104), backgroundColor: colors.gray100 }}>
           <CardImg uri={imageSrc} /><Fade colorsArr={['transparent', 'rgba(0,0,0,0.35)']} start={{ x: 0, y: 0.5 }} />
           {gender ? <View style={{ position: 'absolute', top: 8, left: 8, backgroundColor: GENDER[gender] || colors.gray700, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{gender}</Text></View> : null}
           <View style={{ position: 'absolute', top: 8, right: 8 }}><SaveBtn saved={isSaved} onPress={handleToggleSave} /></View>
@@ -175,28 +175,28 @@ const PropertyCard = ({ property, data, style, isSaved: initialIsSaved, compact 
           )}
           {isPremium ? <View style={{ position: 'absolute', bottom: 8, right: 8 }}><Premium small /></View> : null}
         </View>
-        <View style={{ padding: 10 }}>
+        <View style={{ padding: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, fontWeight: '700', color: colors.gray900 }}>{displayName}</Text>
-            {item.hasVerifiedTag && <Verified size={14} />}
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 12.5, fontWeight: '700', color: colors.gray900 }}>{displayName}</Text>
+            {item.hasVerifiedTag && <Verified size={13} />}
           </View>
           {codeLine(colors.gray400)}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
-            <MapPin size={10} color={colors.gray400} /><Text numberOfLines={1} style={{ flex: 1, fontSize: 11, color: colors.gray500 }}>{locationText}</Text>
+            <MapPin size={10} color={colors.gray400} /><Text numberOfLines={1} style={{ flex: 1, fontSize: 10.5, color: colors.gray500 }}>{locationText}</Text>
           </View>
           {chips.length > 0 && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
               {chips.map(({ Icon, label }) => (
-                <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.emerald50, borderWidth: 1, borderColor: colors.emerald100, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+                <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: colors.emerald50, borderWidth: 1, borderColor: colors.emerald100, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 7 }}>
                   <Icon size={11} color={colors.emerald600} /><Text style={{ fontSize: 10, fontWeight: '600', color: colors.emerald700 }}>{label}</Text>
                 </View>))}
             </View>)}
-          <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#BFDBFE', borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#BFDBFE', borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View>
               {displayPrice ? <Text style={{ fontSize: 9, fontWeight: '600', color: colors.gray400, textTransform: 'uppercase', letterSpacing: 0.4 }}>Starts from</Text> : null}
               <Price price={displayPrice} formatted={formattedPrice} suffix="/month" size={14} color={colors.gray900} suffixColor={colors.gray500} />
             </View>
-            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.emerald600, alignItems: 'center', justifyContent: 'center' }}><ChevronRight size={16} color="#fff" /></View>
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.emerald600, alignItems: 'center', justifyContent: 'center' }}><ChevronRight size={14} color="#fff" /></View>
           </View>
         </View>
         </View>
@@ -212,8 +212,8 @@ const PropertyCard = ({ property, data, style, isSaved: initialIsSaved, compact 
     // Gradient-border card: violet -> indigo -> teal frame, photo on top, white info panel below.
     return (
       <TouchableOpacity activeOpacity={0.9} onPress={handleView} style={[{ borderRadius: 18, shadowColor: '#7C3AED', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 }, style]}>
-        <LinearGradient colors={['#C084FC', '#818CF8', '#5EEAD4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, padding: 1.5 }}>
-          <View style={{ borderRadius: 16.5, backgroundColor: '#fff', overflow: 'hidden' }}>
+        <LinearGradient colors={['#C084FC', '#818CF8', '#5EEAD4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 18, paddingTop: 3 }}>
+          <View style={{ borderRadius: 18, backgroundColor: '#fff', overflow: 'hidden' }}>
             <View style={{ aspectRatio: 1 / 0.82, backgroundColor: colors.gray100 }}>
               <CardImg uri={imageSrc} />
               <View style={{ position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -250,7 +250,10 @@ const PropertyCard = ({ property, data, style, isSaved: initialIsSaved, compact 
     const area = b.area?.superBuiltUp || b.area?.carpet;
     const specs = [b.type, area && `${Number(area).toLocaleString('en-IN')} ${b.area?.unit || 'sqft'}`, b.facing && `${b.facing} facing`].filter(Boolean);
     return (
-      <TouchableOpacity activeOpacity={0.9} onPress={handleView} style={[{ aspectRatio: 4 / 5, borderRadius: 24, backgroundColor: colors.gray200, overflow: 'hidden', shadowColor: '#0f172a', shadowOpacity: 0.25, shadowRadius: 14, elevation: 6 }, style]}>
+      <TouchableOpacity activeOpacity={0.9} onPress={handleView} style={[{ aspectRatio: 4 / 5, borderRadius: 24, shadowColor: '#7C3AED', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5 }, style]}>
+        {/* Same violet -> indigo -> teal gradient frame as the stay / rent cards */}
+        <LinearGradient colors={['#C084FC', '#818CF8', '#5EEAD4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, borderRadius: 24, paddingTop: 3 }}>
+        <View style={{ flex: 1, borderRadius: 24, backgroundColor: colors.gray200, overflow: 'hidden' }}>
         <CardImg uri={imageSrc} /><Fade colorsArr={['rgba(0,0,0,0.25)', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 0.3 }} />
         <View style={{ position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
@@ -274,6 +277,8 @@ const PropertyCard = ({ property, data, style, isSaved: initialIsSaved, compact 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><MapPin size={9} color="rgba(255,255,255,0.8)" /><Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,0.8)', fontSize: 10 }}>{locationText}</Text></View>
           {specs.length > 0 ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.9)', fontSize: 10, fontWeight: '500', marginTop: 4 }}>{specs.join('  ·  ')}</Text> : null}
         </View>
+        </View>
+        </LinearGradient>
       </TouchableOpacity>
     );
   }

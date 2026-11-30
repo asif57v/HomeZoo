@@ -34,7 +34,6 @@ const TopNavbar = () => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     const userName = user.name || 'User';
     const isGuest = !localStorage.getItem('token');
-    const isAdmin = Boolean(localStorage.getItem('adminToken') || user.role === 'admin');
 
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -263,23 +262,6 @@ const TopNavbar = () => {
                                             </button>
                                         </div>
                                         </div>
-
-                                        {isAdmin && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setIsProfileOpen(false);
-                                                    navigate('/admin');
-                                                }}
-                                                className="w-full mt-2 py-2 px-3 bg-purple-50 hover:bg-purple-100/80 active:scale-95 text-purple-700 font-bold text-xs rounded-lg flex items-center justify-between border border-purple-200/60 transition-all cursor-pointer"
-                                            >
-                                                <div className="flex items-center gap-2">
-                                                    <Shield size={14} className="text-purple-600" />
-                                                    <span>Switch to Admin Panel</span>
-                                                </div>
-                                                <ChevronRight size={14} className="text-purple-400" />
-                                            </button>
-                                        )}
                                     </div>
 
                                     <div className="h-px bg-gray-100 my-1 mx-2" />

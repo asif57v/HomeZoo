@@ -103,8 +103,8 @@ const PropertyFeed = ({ selectedType, selectedCity, nearLocation, viewMode = 'gr
       return (
         <div className="flex gap-2.5 md:gap-4 overflow-hidden px-4 md:px-6 xl:px-0 pt-1 pb-3">
           {[1, 2, 3, 4].map(n => (
-            <div key={n} className="w-[58vw] min-w-[58vw] max-w-64 md:w-64 md:min-w-64 shrink-0 rounded-2xl overflow-hidden ring-1 ring-gray-100 animate-pulse">
-              <div className="h-32 md:h-40 bg-gray-200/80" />
+            <div key={n} className="w-[44vw] min-w-[44vw] max-w-52 md:w-52 md:min-w-52 shrink-0 rounded-2xl overflow-hidden ring-1 ring-gray-100 animate-pulse">
+              <div className="h-28 md:h-32 bg-gray-200/80" />
               <div className="p-2.5 space-y-2">
                 <div className="h-3.5 w-3/4 bg-gray-200/80 rounded" />
                 <div className="h-2.5 w-1/2 bg-gray-200/80 rounded" />
@@ -206,7 +206,7 @@ const PropertyFeed = ({ selectedType, selectedCity, nearLocation, viewMode = 'gr
             key={property._id}
             data={property}
             variant="stay"
-            className="w-[58vw] min-w-[58vw] max-w-64 md:w-64 md:min-w-64 snap-start shrink-0"
+            className="w-[44vw] min-w-[44vw] max-w-52 md:w-52 md:min-w-52 snap-start shrink-0"
             isSaved={savedHotelIds.includes(property._id)}
           />
         ))}

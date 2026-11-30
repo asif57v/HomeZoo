@@ -9,7 +9,10 @@ import { colors } from '../../../src/theme';
 import { setCurrentEnquiry } from '../../../src/lib/enquiryState';
 import { CENTER } from '../../../src/lib/responsive';
 import Svg, { Path } from 'react-native-svg';
-import { whatsAppLink, enquiryMessage, WHATSAPP_PATH } from '../../../src/utils/whatsapp';
+import axios from 'axios';
+import { API_BASE_URL } from '../../../src/config';
+import { storage } from '../../../src/lib/storage';
+import { whatsAppLink, buildLeadWhatsAppMessage, WHATSAPP_PATH } from '../../../src/utils/whatsapp';
 
 const P = '#005CA8';
 const TABS = [{ id: 'upcoming', label: 'New Leads' }, { id: 'in_house', label: 'Ongoing' }, { id: 'completed', label: 'Completed' }, { id: 'cancelled', label: 'Cancelled' }];
@@ -37,7 +40,7 @@ const statusOf = (booking, isPG, isRent, isInquiry, inqStatus, s) => {
   return T('#CA8A04', '#FEFCE8', s.replace('_', ' ').toUpperCase());
 };
 
-const BookingCard = ({ booking }) => {
+const BookingCard = ({ booking, waTemplate }) => {
   const router = useRouter();
   const pType = (booking.propertyType || '').toLowerCase();
   const isPG = ['pg', 'hostel'].includes(pType); const isRent = pType === 'rent'; const isBuyPlot = ['buy', 'plot'].includes(pType);
@@ -64,7 +67,7 @@ const BookingCard = ({ booking }) => {
         {isLocked ? <TouchableOpacity onPress={() => router.push('/hotel/subscriptions')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.amber100 }}><Lock size={11} color={colors.amber700} /><Text style={{ fontSize: 11, fontWeight: '700', color: colors.amber700 }}>Unlock</Text></TouchableOpacity>
         : booking.userId?.phone ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TouchableOpacity accessibilityLabel="Chat on WhatsApp" onPress={() => Linking.openURL(whatsAppLink(booking.userId.phone, enquiryMessage(booking.userId?.name, booking.propertyId?.propertyName || booking.propertyId?.name))).catch(() => {})} style={{ padding: 8, borderRadius: 999, backgroundColor: '#E7F8EE' }}>
+            <TouchableOpacity accessibilityLabel="Chat on WhatsApp" onPress={() => Linking.openURL(whatsAppLink(booking.userId.phone, buildLeadWhatsAppMessage(booking, waTemplate, (() => { try { return JSON.parse(storage.getItem('user') || '{}').name || ''; } catch { return ''; } })()))).catch(() => {})} style={{ padding: 8, borderRadius: 999, backgroundColor: '#E7F8EE' }}>
               <Svg width={14} height={14} viewBox="0 0 24 24"><Path d={WHATSAPP_PATH} fill="#25D366" /></Svg>
             </TouchableOpacity>
             <TouchableOpacity accessibilityLabel="Call" onPress={() => Linking.openURL(`tel:${booking.userId.phone}`)} style={{ padding: 8, borderRadius: 999, backgroundColor: colors.green50 }}><Phone size={14} color={colors.green600} /></TouchableOpacity>
@@ -97,6 +100,11 @@ export default function PartnerBookings() {
   const [valid, setValid] = useState(true);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // Admin-edited WhatsApp reply (empty = built-in default)
+  const [waTemplate, setWaTemplate] = useState('');
+  useEffect(() => {
+    axios.get(`${API_BASE_URL}/info/platform/lead-whatsapp-template`, { timeout: 15000 }).then((r) => setWaTemplate(r.data?.template || '')).catch(() => {});
+  }, []);
   const load = useCallback(async (silent) => {
     try {
       if (!silent) setLoading(true);
@@ -129,7 +137,7 @@ export default function PartnerBookings() {
           </View>
         ) : null}
         {loading ? <View style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={P} size="large" /></View>
-        : bookings.length > 0 ? bookings.map((b, i) => <BookingCard key={b._id || i} booking={b} />)
+        : bookings.length > 0 ? bookings.map((b, i) => <BookingCard key={b._id || i} booking={b} waTemplate={waTemplate} />)
         : <View style={{ alignItems: 'center', paddingVertical: 60 }}><BedDouble size={32} color={colors.gray300} style={{ marginBottom: 8 }} /><Text style={{ color: colors.gray400, fontWeight: '500' }}>No {tab.replace('_', ' ')} enquiries found</Text></View>}
       </ScrollView>
     </View>

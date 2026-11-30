@@ -750,7 +750,7 @@ export const getPartnerBookings = async (req, res) => {
 
     const rawBookings = await Booking.find(query)
       .populate('userId', 'name email phone avatar')
-      .populate('propertyId', 'propertyName propertyCode address location coverImage pgDetails.occupancy')
+      .populate('propertyId', 'propertyName propertyCode propertyType address location coverImage amenities pgDetails rentDetails buyDetails plotDetails')
       .populate('roomTypeId', 'name roomCategory')
       .sort({ createdAt: -1 });
 
@@ -770,10 +770,22 @@ export const getPartnerBookings = async (req, res) => {
       }
     }
 
+    // Lowest room/bed price per property, used in the partner's WhatsApp reply to the lead
+    const allPropIds = [...new Set(rawBookings.filter((b) => b.propertyId?._id).map((b) => String(b.propertyId._id)))];
+    const startPriceByProp = {};
+    if (allPropIds.length) {
+      const priced = await RoomType.find({ propertyId: { $in: allPropIds }, isActive: true }).select('propertyId pricePerNight').lean();
+      for (const rt of priced) {
+        const key = String(rt.propertyId);
+        if (rt.pricePerNight > 0 && (startPriceByProp[key] == null || rt.pricePerNight < startPriceByProp[key])) startPriceByProp[key] = rt.pricePerNight;
+      }
+    }
+
     // 3. Subscription gating & contact masking
     const bookings = rawBookings.map(b => {
       const bObj = b.toObject();
       const isLeadInquiry = bObj.isInquiry === true;
+      if (bObj.propertyId?._id) bObj.propertyStartingPrice = startPriceByProp[String(bObj.propertyId._id)] ?? null;
 
       if (bObj.propertyId?._id && pgPropIds.includes(String(bObj.propertyId._id))) {
         const opts = sharingByProp[String(bObj.propertyId._id)];

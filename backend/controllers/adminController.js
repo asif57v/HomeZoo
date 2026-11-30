@@ -1089,6 +1089,7 @@ export const updatePlatformSettings = async (req, res) => {
       nearbySearchRadiusKm,
       topRatedPartnersSection,
       newTagDuration,
+      leadWhatsAppTemplate,
     } = req.body;
 
     const settings = await PlatformSettings.getSettings();
@@ -1112,6 +1113,14 @@ export const updatePlatformSettings = async (req, res) => {
         buttonText: clean(t.buttonText, 40),
         maxPartners: max
       };
+    }
+
+    if (leadWhatsAppTemplate !== undefined) {
+      const tpl = String(leadWhatsAppTemplate ?? '').replace(/\r\n/g, '\n').trim();
+      if (tpl.length > 3000) {
+        return res.status(400).json({ success: false, message: 'WhatsApp message can be at most 3000 characters' });
+      }
+      settings.leadWhatsAppTemplate = tpl; // empty = apps use their built-in default message
     }
 
     if (nearbySearchRadiusKm !== undefined) {

@@ -255,11 +255,11 @@ const PropertyCard = ({ property, data, className = "", isSaved: initialIsSaved,
     return (
       <div
         onClick={handleView}
-        className={`group rounded-[18px] p-[1.5px] bg-linear-to-br from-purple-400 via-indigo-400 to-teal-300 cursor-pointer shadow-[0_6px_16px_rgba(124,58,237,0.16)] active:scale-[0.98] transition-transform ${className}`}
+        className={`group rounded-[18px] pt-[3px] bg-linear-to-r from-purple-400 via-indigo-400 to-teal-300 cursor-pointer shadow-[0_6px_16px_rgba(124,58,237,0.16)] active:scale-[0.98] transition-transform ${className}`}
       >
         {/* Same violet -> indigo -> teal gradient frame as the rent tiles */}
-        <div className="bg-white rounded-[16.5px] overflow-hidden h-full">
-        <div className="relative h-32 md:h-40 overflow-hidden bg-gray-100">
+        <div className="bg-white rounded-[18px] overflow-hidden h-full">
+        <div className="relative h-28 md:h-32 overflow-hidden bg-gray-100">
           <img
             src={imageSrc}
             alt={displayName}
@@ -294,8 +294,8 @@ const PropertyCard = ({ property, data, className = "", isSaved: initialIsSaved,
           )}
         </div>
 
-        <div className="p-2.5 md:p-3">
-          <h3 className="text-[13px] md:text-[15px] font-bold text-gray-900 truncate flex items-center gap-1">
+        <div className="p-2 md:p-2.5">
+          <h3 className="text-[12.5px] md:text-[14px] font-bold text-gray-900 truncate flex items-center gap-1">
             <span className="truncate">{displayName}</span>
             {item.hasVerifiedTag && <BadgeCheck size={14} className="shrink-0 fill-blue-500 text-white" />}
           </h3>
@@ -305,9 +305,9 @@ const PropertyCard = ({ property, data, className = "", isSaved: initialIsSaved,
           </p>
 
           {chips.length > 0 && (
-            <div className="flex items-center gap-1.5 mt-2 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-1 mt-1.5">
               {chips.map(({ Icon, label }) => (
-                <span key={label} className="shrink-0 flex items-center gap-1 bg-gray-50 text-gray-700 text-[10px] font-semibold px-2 py-1 rounded-lg">
+                <span key={label} className="shrink-0 flex items-center gap-1 bg-gray-50 text-gray-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-md">
                   <Icon size={11} className="text-emerald-600" />
                   {label}
                 </span>
@@ -315,17 +315,17 @@ const PropertyCard = ({ property, data, className = "", isSaved: initialIsSaved,
             </div>
           )}
 
-          <div className="mt-2 pt-2 border-t border-dashed border-gray-200 flex items-end justify-between gap-2">
+          <div className="mt-1.5 pt-1.5 border-t border-dashed border-gray-200 flex items-end justify-between gap-2">
             <div className="min-w-0">
               {displayPrice && <p className="text-[9px] uppercase tracking-wide font-semibold text-gray-400 leading-none">Starts from</p>}
               <div className="flex items-baseline gap-0.5 text-gray-900 mt-0.5">
                 <IndianRupee size={12} className="self-center" strokeWidth={2.5} />
-                <span className="text-sm md:text-base font-extrabold">{formattedPrice}</span>
+                <span className="text-sm md:text-[15px] font-extrabold">{formattedPrice}</span>
                 {displayPrice && <span className="text-[10px] text-gray-500 ml-0.5">/month</span>}
               </div>
             </div>
-            <span className="shrink-0 w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center group-hover:bg-emerald-700 transition-colors">
-              <ChevronRight size={16} />
+            <span className="shrink-0 w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center group-hover:bg-emerald-700 transition-colors">
+              <ChevronRight size={14} />
             </span>
           </div>
         </div>
@@ -343,9 +343,9 @@ const PropertyCard = ({ property, data, className = "", isSaved: initialIsSaved,
     return (
       <div
         onClick={handleView}
-        className={`group rounded-[18px] p-[1.5px] bg-linear-to-br from-purple-400 via-indigo-400 to-teal-300 cursor-pointer shadow-[0_6px_16px_rgba(124,58,237,0.18)] active:scale-[0.97] transition-transform ${className}`}
+        className={`group rounded-[18px] pt-[3px] bg-linear-to-r from-purple-400 via-indigo-400 to-teal-300 cursor-pointer shadow-[0_6px_16px_rgba(124,58,237,0.18)] active:scale-[0.97] transition-transform ${className}`}
       >
-        <div className="rounded-[16.5px] bg-white overflow-hidden h-full">
+        <div className="rounded-[18px] bg-white overflow-hidden h-full">
           <div className="relative aspect-[1/0.82] bg-gray-100 overflow-hidden">
             <img
               src={imageSrc}
@@ -416,8 +416,10 @@ const PropertyCard = ({ property, data, className = "", isSaved: initialIsSaved,
     return (
       <div
         onClick={handleView}
-        className={`group relative aspect-4/5 rounded-3xl overflow-hidden cursor-pointer bg-gray-200 shadow-[0_10px_28px_rgba(15,23,42,0.18)] active:scale-[0.98] transition-transform ${className}`}
+        className={`group rounded-3xl pt-[3px] bg-linear-to-r from-purple-400 via-indigo-400 to-teal-300 cursor-pointer shadow-[0_8px_22px_rgba(124,58,237,0.18)] active:scale-[0.98] transition-transform ${className}`}
       >
+        {/* Same violet -> indigo -> teal gradient frame as the stay / rent cards */}
+        <div className="relative aspect-4/5 rounded-3xl overflow-hidden bg-gray-200">
         <img
           src={imageSrc}
           alt={displayName}
@@ -473,6 +475,7 @@ const PropertyCard = ({ property, data, className = "", isSaved: initialIsSaved,
           {specs.length > 0 && (
             <p className="text-[10px] text-white/90 font-medium truncate mt-1">{specs.join('  ·  ')}</p>
           )}
+        </div>
         </div>
       </div>
     );

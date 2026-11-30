@@ -7,14 +7,16 @@ import {
 } from 'lucide-react';
 import { bookingService } from '../../../services/apiService';
 import PartnerHeader from '../components/PartnerHeader';
-import { whatsAppLink, enquiryMessage, WHATSAPP_PATH } from '../../../utils/whatsapp';
+import axios from 'axios';
+import { API_BASE_URL } from '../../../config/apiConfig';
+import { whatsAppLink, buildLeadWhatsAppMessage, WHATSAPP_PATH } from '../../../utils/whatsapp';
 
 // Same labels as the enquiry detail page
 const SHARING = { triple: 'Triple Sharing', double: 'Double Sharing', private: 'Private Room', shared: 'Shared Dorm', entire: 'Entire Unit' };
 const sharingFor = (b) => b.inquiryMetadata?.sharingType || (b.roomTypeId?.roomCategory ? SHARING[String(b.roomTypeId.roomCategory).toLowerCase()] || b.roomTypeId.roomCategory : null);
 
 // --- Card Component ---
-const BookingCard = ({ booking }) => {
+const BookingCard = ({ booking, waTemplate }) => {
     const navigate = useNavigate();
 
     // Property Type helpers
@@ -67,6 +69,7 @@ const BookingCard = ({ booking }) => {
     };
 
     const guestName = booking.userId?.name || 'Guest User';
+    const partnerName = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}').name || ''; } catch { return ''; } })();
     const checkInDate = formatDate(booking.checkInDate || booking.checkIn || booking.inquiryMetadata?.preferredDate);
     const checkOutDate = formatDate(booking.checkOutDate || booking.checkOut);
     const nights = calculateNights(booking.checkInDate || booking.checkIn, booking.checkOutDate || booking.checkOut);
@@ -116,7 +119,7 @@ const BookingCard = ({ booking }) => {
                     ) : booking.userId?.phone ? (
                         <div className="flex items-center gap-2 shrink-0">
                             <a
-                                href={whatsAppLink(booking.userId.phone, enquiryMessage(guestName, hotelName))}
+                                href={whatsAppLink(booking.userId.phone, buildLeadWhatsAppMessage(booking, waTemplate, partnerName))}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
@@ -204,6 +207,11 @@ const PartnerBookings = () => {
     const [hasValidSubscription, setHasValidSubscription] = useState(true);
     const [subscriptionReason, setSubscriptionReason] = useState(null);
     const [loading, setLoading] = useState(true);
+    // Admin-edited WhatsApp reply (empty = built-in default)
+    const [waTemplate, setWaTemplate] = useState('');
+    useEffect(() => {
+        axios.get(`${API_BASE_URL}/info/platform/lead-whatsapp-template`).then((r) => setWaTemplate(r.data?.template || '')).catch(() => {});
+    }, []);
 
     useEffect(() => {
         const fetchBookings = async () => {
@@ -290,7 +298,7 @@ const PartnerBookings = () => {
                 ) : filteredBookings.length > 0 ? (
                     <div className="space-y-3 animate-fadeIn">
                         {filteredBookings.map((booking, idx) => (
-                            <BookingCard key={booking._id || idx} booking={booking} />
+                            <BookingCard key={booking._id || idx} booking={booking} waTemplate={waTemplate} />
                         ))}
                     </div>
                 ) : (

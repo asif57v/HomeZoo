@@ -78,6 +78,17 @@ export const getTopRatedSectionConfig = async (req, res) => {
   }
 };
 
+// Partner panel: admin-edited WhatsApp reply template for leads (empty = apps use their built-in default)
+export const getLeadWhatsAppTemplate = async (req, res) => {
+  try {
+    const settings = await PlatformSettings.getSettings();
+    res.set('Cache-Control', 'no-store');
+    res.status(200).json({ success: true, template: settings.leadWhatsAppTemplate || '' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Server error fetching WhatsApp template' });
+  }
+};
+
 export const getPublicFeatureFlags = async (req, res) => {
   try {
     const { subscriptionEnabled, razorpayEnabled, phonepeHostelFeesEnabled } = await getFeatureFlags();

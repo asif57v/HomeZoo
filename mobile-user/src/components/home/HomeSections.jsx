@@ -378,7 +378,7 @@ export const PropertyFeed = ({ selectedType, selectedCity, nearLocation, viewMod
   useEffect(() => { load(); }, [load]);
 
   const cfg = TILE[viewMode];
-  const cardW = cfg ? Math.min(width * cfg.w, cfg.max) : viewMode === 'stay-carousel' ? width * 0.58 : 0;
+  const cardW = cfg ? Math.min(width * cfg.w, cfg.max) : viewMode === 'stay-carousel' ? Math.min(width * 0.44, 220) : 0;
 
   if (loading) {
     if (cfg || viewMode === 'stay-carousel') return <ScrollView horizontal scrollEnabled={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>{[1, 2, 3].map((n) => <Skel key={n} style={{ width: cardW, height: cardW * 1.3, borderRadius: 16 }} />)}</ScrollView>;
@@ -397,7 +397,7 @@ export const PropertyFeed = ({ selectedType, selectedCity, nearLocation, viewMod
     return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>{shown.map((p) => <PropertyCard key={p._id} data={p} variant={cfg.variant} style={{ width: cardW }} isSaved={saved.includes(p._id)} source={source} />)}</ScrollView>;
   }
   if (viewMode === 'stay-carousel') {
-    return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>{shown.map((p) => <PropertyCard key={p._id} data={p} variant="stay" style={{ width: cardW }} isSaved={saved.includes(p._id)} source={source} />)}</ScrollView>;
+    return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>{shown.map((p) => <PropertyCard key={p._id} data={p} variant="stay" style={{ width: cardW }} imageHeight={Math.round(cardW * 0.66)} isSaved={saved.includes(p._id)} source={source} />)}</ScrollView>;
   }
   const n = cols(1, 2, 3);
   const gridW = n > 1 ? itemW(n, wideW - 28, 16) : null;
