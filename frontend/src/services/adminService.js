@@ -232,6 +232,17 @@ const adminService = {
     return response.data;
   },
 
+  // Hostel fee + subscription payments (unified)
+  getPayments: async (params) => {
+    const response = await axiosInstance.get('/admin/payments', { params });
+    return response.data;
+  },
+
+  getPaymentSlip: async (type, id) => {
+    const response = await axiosInstance.get(`/admin/payments/${type}/${encodeURIComponent(id)}/slip`);
+    return response.data;
+  },
+
   // Category Management
   getAllCategories: async (params) => {
     const response = await axiosInstance.get('/categories/all', { params });

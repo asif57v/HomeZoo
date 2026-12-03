@@ -62,7 +62,8 @@ export const createHostelFeeOrder = async (req, res) => {
         const rzpOrder = await razorpay.orders.create(options);
         orderId = rzpOrder.id;
       } catch (rzpErr) {
-        console.warn('Razorpay order creation fallback (using internal order ref):', rzpErr.message);
+        console.error('Razorpay order creation failed for hostel fee:', rzpErr?.error || rzpErr?.message || rzpErr);
+        return res.status(502).json({ success: false, message: 'Payment gateway unavailable. Please try again.' });
       }
     }
 
@@ -129,8 +130,18 @@ export const verifyHostelFeePayment = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Fee payment record not found' });
     }
 
-    // Verify signature if provided and not simulated
-    if (razorpay_signature && PaymentConfig.razorpayKeySecret && !isSimulated) {
+    if (feeRecord.paymentStatus === 'paid') {
+      return res.status(400).json({ success: false, message: 'This fee payment is already completed.' });
+    }
+
+    // When Razorpay is configured, a real signed payment is mandatory (no simulated / unsigned payments)
+    if (PaymentConfig.razorpayKeySecret) {
+      if (isSimulated || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+        return res.status(400).json({ success: false, message: 'Payment not completed via gateway.' });
+      }
+      if (razorpay_order_id !== feeRecord.razorpayOrderId) {
+        return res.status(400).json({ success: false, message: 'Order mismatch for this fee payment.' });
+      }
       const sign = razorpay_order_id + '|' + razorpay_payment_id;
       const expectedSign = crypto
         .createHmac('sha256', PaymentConfig.razorpayKeySecret)
@@ -218,7 +229,7 @@ export const verifyHostelFeePayment = async (req, res) => {
     notificationService.sendToAdmins({
       title: 'Hostel Rent Collected 🏢',
       body: `${feeRecord.studentName} paid ₹${feeRecord.amount} for ${feeRecord.hostelName}.`
-    }, { type: 'admin_hostel_fee', feeId: feeRecord._id, url: '/admin/finance' }).catch(e => console.error(e));
+    }, { type: 'admin_hostel_fee', feeId: feeRecord._id, url: '/admin/payments?type=hostel' }).catch(e => console.error(e));
 
     res.json({
       success: true,

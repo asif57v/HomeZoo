@@ -1,5 +1,6 @@
 import { resolvePartnerForUser } from '../utils/partnerResolver.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
+import SubscriptionPayment from '../models/SubscriptionPayment.js';
 import Partner from '../models/Partner.js';
 import Property from '../models/Property.js';
 import Razorpay from 'razorpay';
@@ -355,6 +356,36 @@ export const verifySubscription = async (req, res) => {
         await partner.save();
         await partner.populate('subscription.planId');
 
+        // Permanent payment record for the admin Payments page
+        // (upsert on payment id so a retried /verify does not double-count).
+        try {
+            await SubscriptionPayment.updateOne(
+                { razorpayPaymentId: razorpay_payment_id },
+                {
+                    $setOnInsert: {
+                        partnerId: partner._id,
+                        partnerName: partner.name,
+                        partnerPhone: partner.phone,
+                        partnerEmail: partner.email,
+                        planId: plan._id,
+                        planName: plan.name,
+                        planTier: plan.tier,
+                        durationDays: plan.durationDays,
+                        amount: plan.price,
+                        razorpayOrderId: razorpay_order_id,
+                        razorpayPaymentId: razorpay_payment_id,
+                        paymentStatus: 'paid',
+                        startDate: partner.subscription.startDate,
+                        expiryDate: partner.subscription.expiryDate,
+                        paidAt: new Date()
+                    }
+                },
+                { upsert: true }
+            );
+        } catch (recErr) {
+            console.error('Failed to record subscription payment:', recErr.message);
+        }
+
         // NOTIFICATION: Notify Partner
         notificationService.sendToUser(partner._id, {
             title: 'Subscription Activated! 💎',
@@ -365,7 +396,7 @@ export const verifySubscription = async (req, res) => {
         notificationService.sendToAdmins({
             title: 'New Subscription Purchased 💵',
             body: `${partner.name || 'Partner'} purchased "${plan.name}" plan (₹${plan.price}).`
-        }, { type: 'admin_subscription', planId: plan._id, partnerId: partner._id, url: '/admin/subscriptions' }).catch(e => console.error(e));
+        }, { type: 'admin_subscription', planId: plan._id, partnerId: partner._id, url: '/admin/payments?type=subscription' }).catch(e => console.error(e));
 
         res.json({
             success: true,

@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutDashboard, Users, Building2, Calendar, Wallet,
-    Settings, Bell, Search, LogOut, Menu, X, DollarSign, ClipboardCheck, Star, Tag, FileText, MessageSquare, MessageCircle, CircleHelp, Home, LayoutGrid, CreditCard, Video, Clock, Image, LayoutTemplate, Shield, LifeBuoy, Info, Newspaper
+    Settings, Bell, Search, LogOut, Menu, X, DollarSign, ClipboardCheck, Star, Tag, FileText, MessageSquare, MessageCircle, CircleHelp, Home, LayoutGrid, CreditCard, Video, Clock, Image, LayoutTemplate, Shield, LifeBuoy, Info, Newspaper, Receipt
 } from 'lucide-react';
 
 import logo from '../../../assets/rokologin-removebg-preview.png';
@@ -78,6 +78,7 @@ const AdminLayout = () => {
         { icon: LayoutGrid, label: 'Categories', path: '/admin/categories' },
         { icon: Calendar, label: 'Bookings', path: '/admin/bookings' },
         { icon: Bell, label: 'Notifications', path: '/admin/notifications', badge: unreadCount > 0 },
+        { icon: Receipt, label: 'Payments', path: '/admin/payments' },
         { icon: Wallet, label: 'Finance & Payouts', path: '/admin/finance' },
         { icon: Tag, label: 'Offers & Coupons', path: '/admin/offers' },
         { icon: Image, label: 'Banners', path: '/admin/banners' },
@@ -216,7 +217,7 @@ const AdminLayout = () => {
                 <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shadow-sm z-10 shrink-0">
                     <div className="flex items-center gap-4 flex-1">
                         <h1 className="text-xl font-bold text-gray-800">
-                            HoomZo Admin
+                            Hoomzo Admin
                         </h1>
                         <div className="hidden md:flex items-center relative max-w-md w-full ml-8">
                             <Search size={16} className="absolute left-3 text-gray-400" />

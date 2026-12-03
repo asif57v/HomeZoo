@@ -147,8 +147,8 @@ const PayHostelFeesSection = ({ title }) => {
       // Step 2: Open Integrated Gateway Checkout
       const isTestOrDemo = !razorpayKeyId || razorpayKeyId === 'rzp_test_demo' || order.id.startsWith('order_sim_');
 
-      if (!isTestOrDemo && window.Razorpay) {
-        // Razorpay SDK Integration
+      if (!isTestOrDemo) {
+        // Razorpay SDK Integration (openCheckout loads the SDK script itself)
         try {
           const options = {
             key: razorpayKeyId,
@@ -182,9 +182,9 @@ const PayHostelFeesSection = ({ title }) => {
             alert('Payment verification failed: ' + (verifyRes.data.message || 'Unknown error'));
           }
         } catch (checkoutErr) {
-          console.warn('Razorpay popup closed or failed, falling back to simulated verification:', checkoutErr);
-          // Process simulation fallback if user cancelled or test key error
-          await processSimulationFallback(hostelFeeId, receiptNumber, order.id);
+          // Real gateway order: never fall back to a simulated payment
+          console.warn('Razorpay checkout closed or failed:', checkoutErr);
+          alert(checkoutErr?.response?.data?.message || checkoutErr?.message || 'Payment cancelled');
         }
       } else {
         // Direct Gateway Simulation for Test / Demo environment

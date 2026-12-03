@@ -44,6 +44,7 @@ import {
   updateReelStatus,
   toggleFeatureReel
 } from '../controllers/adminController.js';
+import { getAdminPayments, getAdminPaymentSlip } from '../controllers/adminPaymentsController.js';
 import { uploadImages } from '../controllers/hotelController.js';
 import upload from '../utils/multer.js';
 import { protect, authorizedRoles } from '../middlewares/authMiddleware.js';
@@ -64,6 +65,8 @@ router.delete('/notifications', deleteAdminNotifications);
 router.put('/fcm-token', updateFcmToken);
 router.get('/dashboard-stats', getDashboardStats);
 router.get('/finance', getFinanceStats);
+router.get('/payments', getAdminPayments);
+router.get('/payments/:type/:id/slip', getAdminPaymentSlip);
 router.get('/users', getAllUsers);
 router.get('/partners', getAllPartners);
 router.get('/hotels', getAllHotels);

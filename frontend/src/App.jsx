@@ -66,6 +66,7 @@ const AdminLeadWhatsApp = React.lazy(() => import('./app/admin/pages/AdminLeadWh
 const AdminPartnerDetail = React.lazy(() => import('./app/admin/pages/AdminPartnerDetail'));
 const AdminReviews = React.lazy(() => import('./app/admin/pages/AdminReviews'));
 const AdminFinance = React.lazy(() => import('./pages/admin/FinanceAndPayoutsPage'));
+const AdminPayments = React.lazy(() => import('./app/admin/pages/AdminPayments'));
 const AdminSettings = React.lazy(() => import('./app/admin/pages/AdminSettings'));
 const AdminOffers = React.lazy(() => import('./app/admin/pages/AdminOffers'));
 const AdminBanners = React.lazy(() => import('./app/admin/pages/AdminBanners'));
@@ -542,6 +543,7 @@ function App() {
                 <Route path="partners/:id" element={<AdminPartnerDetail />} />
                 <Route path="reviews" element={<AdminReviews />} />
                 <Route path="finance" element={<AdminFinance />} />
+                <Route path="payments" element={<AdminPayments />} />
                 <Route path="terms-conditions" element={<AdminLegalPages slugs={['terms']} />} />
                 <Route path="privacy-policy" element={<AdminLegalPages slugs={['privacy']} />} />
                 <Route path="support-page" element={<AdminLegalPages slugs={['support']} />} />
