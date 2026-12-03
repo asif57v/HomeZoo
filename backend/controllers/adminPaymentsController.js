@@ -72,7 +72,7 @@ const toSubscriptionRow = (p) => ({
   reference: p.razorpayPaymentId || '',
   razorpayOrderId: p.razorpayOrderId || '',
   razorpayPaymentId: p.razorpayPaymentId || '',
-  legacy: !!p.legacy,
+  legacy: !!(p.legacy || p.backfilled),
   details: {
     partnerId: p.partnerId ? String(p.partnerId) : '',
     partnerName: p.partnerName || '',
@@ -225,6 +225,7 @@ export const getAdminPayments = async (req, res) => {
   }
 };
 
+
 const formatAddress = (a) => (a
   ? [a.street, a.city, a.state, a.zipCode, a.country].filter(Boolean).join(', ')
   : '');
@@ -236,12 +237,151 @@ const getIssuerContact = async () => {
   pages.sort((a, b) => (a.audience === 'user' ? 0 : 1) - (b.audience === 'user' ? 0 : 1));
   const pick = (k) => pages.map((p) => p[k]).find(Boolean) || '';
   return {
-    name: 'HoomZo',
+    name: 'Hoomzo',
     email: pick('supportEmail'),
     phone: pick('supportPhone'),
     whatsapp: pick('supportWhatsapp'),
     hours: pick('supportHours')
   };
+};
+
+export const subscriptionReceiptNumber = (rec) =>
+  `HZ-SUB-${String(rec.razorpayPaymentId || rec._id).replace(/^pay_/, '').slice(-10).toUpperCase()}`;
+
+const hostelSlip = (p, issuer) => ({
+  type: 'hostel',
+  recordId: String(p._id),
+  receiptNumber: p.receiptNumber,
+  status: p.paymentStatus,
+  amount: p.amount,
+  currency: 'INR',
+  createdAt: p.createdAt,
+  paidAt: p.paidAt || null,
+  payment: {
+    method: p.paymentMethod,
+    gateway: p.paymentGateway || 'razorpay',
+    razorpayOrderId: p.razorpayOrderId || '',
+    razorpayPaymentId: p.razorpayPaymentId || ''
+  },
+  payer: {
+    name: p.studentName,
+    studentId: p.studentId,
+    accountName: p.userId?.name || '',
+    phone: p.userId?.phone || '',
+    email: p.userId?.email || '',
+    userId: p.userId?._id ? String(p.userId._id) : ''
+  },
+  hostel: {
+    name: p.hostelName,
+    feePeriod: p.feePeriod,
+    accountName: p.hostelAccountId?.name || '',
+    ownerName: p.hostelAccountId?.ownerName || '',
+    phone: p.hostelAccountId?.phone || '',
+    email: p.hostelAccountId?.email || '',
+    address: formatAddress(p.hostelAccountId?.address)
+  },
+  issuer
+});
+
+const subscriptionSlip = async (rec, legacy, issuer) => {
+  const [partner, plan] = await Promise.all([
+    rec.partnerId ? Partner.findById(rec.partnerId).select('name ownerName phone email address').lean() : null,
+    rec.planId ? SubscriptionPlan.findById(rec.planId).lean() : null
+  ]);
+  return {
+    type: 'subscription',
+    legacy: !!(legacy || rec.backfilled),
+    recordId: String(rec._id),
+    receiptNumber: subscriptionReceiptNumber(rec),
+    status: 'paid',
+    amount: rec.amount,
+    currency: 'INR',
+    createdAt: rec.createdAt || rec.paidAt,
+    paidAt: rec.paidAt || null,
+    payment: {
+      method: 'Online',
+      gateway: 'razorpay',
+      razorpayOrderId: rec.razorpayOrderId || '',
+      razorpayPaymentId: rec.razorpayPaymentId || ''
+    },
+    payer: {
+      name: partner?.name || rec.partnerName || 'Partner',
+      ownerName: partner?.ownerName || '',
+      phone: partner?.phone || rec.partnerPhone || '',
+      email: partner?.email || rec.partnerEmail || '',
+      address: formatAddress(partner?.address),
+      partnerId: rec.partnerId ? String(rec.partnerId) : ''
+    },
+    plan: {
+      name: rec.planName || plan?.name || '',
+      tier: rec.planTier || plan?.tier || '',
+      description: plan?.description || '',
+      durationDays: rec.durationDays || plan?.durationDays || null,
+      maxProperties: plan?.maxProperties ?? null,
+      leadCap: plan?.leadCap ?? null,
+      pauseDaysAllowed: plan?.pauseDaysAllowed ?? null,
+      hasVerifiedTag: !!plan?.hasVerifiedTag,
+      hasPremiumTag: !!plan?.hasPremiumTag,
+      startDate: rec.startDate || null,
+      expiryDate: rec.expiryDate || null
+    },
+    issuer
+  };
+};
+
+/**
+ * Loads full slip data for one payment.
+ * `accountIds` (optional) restricts it to records owned by those User/Partner ids.
+ * Returns { status, body } so admin and user routes can share it.
+ */
+export const loadPaymentSlip = async (type, id, { accountIds } = {}) => {
+  const notFound = { status: 404, body: { success: false, message: 'Payment not found' } };
+  const bad = { status: 400, body: { success: false, message: 'Invalid payment id' } };
+  const owns = (ownerId) => !accountIds || (ownerId && accountIds.includes(String(ownerId)));
+
+  if (type === 'hostel') {
+    if (!mongoose.isValidObjectId(id)) return bad;
+    const p = await HostelFeePayment.findById(id)
+      .populate('userId', 'name phone email')
+      .populate('hostelAccountId', 'name ownerName phone email address')
+      .lean();
+    if (!p || !owns(p.userId?._id || p.userId)) return notFound;
+    return { status: 200, body: { success: true, slip: hostelSlip(p, await getIssuerContact()) } };
+  }
+
+  if (type === 'subscription') {
+    if (String(id).startsWith('legacy-')) {
+      // Older purchase only stored on the partner (see getLegacySubscriptionRows)
+      const partnerId = id.slice('legacy-'.length);
+      if (!mongoose.isValidObjectId(partnerId) || !owns(partnerId)) return accountIds ? notFound : bad;
+      const partner = await Partner.findById(partnerId).select('name phone email subscription').lean();
+      if (!partner?.subscription?.planId) return notFound;
+      const plan = await SubscriptionPlan.findById(partner.subscription.planId).lean();
+      const rec = {
+        _id: id,
+        partnerId: partner._id,
+        partnerName: partner.name,
+        partnerPhone: partner.phone,
+        partnerEmail: partner.email,
+        planId: partner.subscription.planId,
+        planName: plan?.name,
+        planTier: plan?.tier,
+        durationDays: plan?.durationDays,
+        amount: plan?.price || 0,
+        razorpayPaymentId: partner.subscription.transactionId,
+        startDate: partner.subscription.startDate,
+        expiryDate: partner.subscription.expiryDate,
+        paidAt: partner.subscription.startDate
+      };
+      return { status: 200, body: { success: true, slip: await subscriptionSlip(rec, true, await getIssuerContact()) } };
+    }
+    if (!mongoose.isValidObjectId(id)) return bad;
+    const rec = await SubscriptionPayment.findById(id).lean();
+    if (!rec || !owns(rec.partnerId)) return notFound;
+    return { status: 200, body: { success: true, slip: await subscriptionSlip(rec, false, await getIssuerContact()) } };
+  }
+
+  return { status: 400, body: { success: false, message: 'Invalid payment type' } };
 };
 
 /**
@@ -251,139 +391,8 @@ const getIssuerContact = async () => {
  */
 export const getAdminPaymentSlip = async (req, res) => {
   try {
-    const { type, id } = req.params;
-    const issuer = await getIssuerContact();
-
-    if (type === 'hostel') {
-      if (!mongoose.isValidObjectId(id)) return res.status(400).json({ success: false, message: 'Invalid payment id' });
-      const p = await HostelFeePayment.findById(id)
-        .populate('userId', 'name phone email')
-        .populate('hostelAccountId', 'name ownerName phone email address')
-        .lean();
-      if (!p) return res.status(404).json({ success: false, message: 'Payment not found' });
-
-      return res.json({
-        success: true,
-        slip: {
-          type: 'hostel',
-          recordId: String(p._id),
-          receiptNumber: p.receiptNumber,
-          status: p.paymentStatus,
-          amount: p.amount,
-          currency: 'INR',
-          createdAt: p.createdAt,
-          paidAt: p.paidAt || null,
-          payment: {
-            method: p.paymentMethod,
-            gateway: p.paymentGateway || 'razorpay',
-            razorpayOrderId: p.razorpayOrderId || '',
-            razorpayPaymentId: p.razorpayPaymentId || ''
-          },
-          payer: {
-            name: p.studentName,
-            studentId: p.studentId,
-            accountName: p.userId?.name || '',
-            phone: p.userId?.phone || '',
-            email: p.userId?.email || '',
-            userId: p.userId?._id ? String(p.userId._id) : ''
-          },
-          hostel: {
-            name: p.hostelName,
-            feePeriod: p.feePeriod,
-            accountName: p.hostelAccountId?.name || '',
-            ownerName: p.hostelAccountId?.ownerName || '',
-            phone: p.hostelAccountId?.phone || '',
-            email: p.hostelAccountId?.email || '',
-            address: formatAddress(p.hostelAccountId?.address)
-          },
-          issuer
-        }
-      });
-    }
-
-    if (type === 'subscription') {
-      let rec;
-      let legacy = false;
-      if (id.startsWith('legacy-')) {
-        // Older purchase only stored on the partner (see getLegacySubscriptionRows)
-        const partnerId = id.slice('legacy-'.length);
-        if (!mongoose.isValidObjectId(partnerId)) return res.status(400).json({ success: false, message: 'Invalid payment id' });
-        const partner = await Partner.findById(partnerId).select('name phone email subscription').lean();
-        if (!partner?.subscription?.planId) return res.status(404).json({ success: false, message: 'Payment not found' });
-        const plan = await SubscriptionPlan.findById(partner.subscription.planId).lean();
-        legacy = true;
-        rec = {
-          _id: id,
-          partnerId: partner._id,
-          partnerName: partner.name,
-          partnerPhone: partner.phone,
-          partnerEmail: partner.email,
-          planId: partner.subscription.planId,
-          planName: plan?.name,
-          planTier: plan?.tier,
-          durationDays: plan?.durationDays,
-          amount: plan?.price || 0,
-          razorpayPaymentId: partner.subscription.transactionId,
-          startDate: partner.subscription.startDate,
-          expiryDate: partner.subscription.expiryDate,
-          paidAt: partner.subscription.startDate
-        };
-      } else {
-        if (!mongoose.isValidObjectId(id)) return res.status(400).json({ success: false, message: 'Invalid payment id' });
-        rec = await SubscriptionPayment.findById(id).lean();
-        if (!rec) return res.status(404).json({ success: false, message: 'Payment not found' });
-      }
-
-      const [partner, plan] = await Promise.all([
-        rec.partnerId ? Partner.findById(rec.partnerId).select('name ownerName phone email address').lean() : null,
-        rec.planId ? SubscriptionPlan.findById(rec.planId).lean() : null
-      ]);
-
-      return res.json({
-        success: true,
-        slip: {
-          type: 'subscription',
-          legacy,
-          recordId: String(rec._id),
-          receiptNumber: `HZ-SUB-${String(rec.razorpayPaymentId || rec._id).replace(/^pay_/, '').slice(-10).toUpperCase()}`,
-          status: 'paid',
-          amount: rec.amount,
-          currency: 'INR',
-          createdAt: rec.createdAt || rec.paidAt,
-          paidAt: rec.paidAt || null,
-          payment: {
-            method: 'Online',
-            gateway: 'razorpay',
-            razorpayOrderId: rec.razorpayOrderId || '',
-            razorpayPaymentId: rec.razorpayPaymentId || ''
-          },
-          payer: {
-            name: partner?.name || rec.partnerName || 'Partner',
-            ownerName: partner?.ownerName || '',
-            phone: partner?.phone || rec.partnerPhone || '',
-            email: partner?.email || rec.partnerEmail || '',
-            address: formatAddress(partner?.address),
-            partnerId: rec.partnerId ? String(rec.partnerId) : ''
-          },
-          plan: {
-            name: rec.planName || plan?.name || '',
-            tier: rec.planTier || plan?.tier || '',
-            description: plan?.description || '',
-            durationDays: rec.durationDays || plan?.durationDays || null,
-            maxProperties: plan?.maxProperties ?? null,
-            leadCap: plan?.leadCap ?? null,
-            pauseDaysAllowed: plan?.pauseDaysAllowed ?? null,
-            hasVerifiedTag: !!plan?.hasVerifiedTag,
-            hasPremiumTag: !!plan?.hasPremiumTag,
-            startDate: rec.startDate || null,
-            expiryDate: rec.expiryDate || null
-          },
-          issuer
-        }
-      });
-    }
-
-    return res.status(400).json({ success: false, message: 'Invalid payment type' });
+    const { status, body } = await loadPaymentSlip(req.params.type, req.params.id);
+    res.status(status).json(body);
   } catch (error) {
     console.error('Get admin payment slip error:', error);
     res.status(500).json({ success: false, message: 'Failed to load payment slip' });

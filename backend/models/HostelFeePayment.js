@@ -62,6 +62,8 @@ const hostelFeePaymentSchema = new mongoose.Schema({
   paidAt: {
     type: Date
   },
+  // User cleared this from their own history. Admin still sees it.
+  hiddenForUser: { type: Boolean, default: false },
   hostelAccountId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Partner',

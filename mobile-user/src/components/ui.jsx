@@ -106,13 +106,40 @@ export const Header = ({ title, subtitle, onBack, right, style }) => {
   );
 };
 
+// Android: a statusBarTranslucent Modal is its own window and is NOT resized
+// when the keyboard opens, so the keyboard used to cover the sheet's inputs.
+// Track the keyboard height and lift the sheet by whatever the window did not
+// already shrink (so a device that does resize the modal is not lifted twice).
+const useAndroidKeyboardLift = (visible) => {
+  const [kb, setKb] = React.useState(0);
+  const [rootH, setRootH] = React.useState(0);
+  const baseH = React.useRef(0);
+  React.useEffect(() => {
+    if (!visible || Platform.OS !== 'android') return undefined;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKb(e?.endCoordinates?.height || 0));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    return () => { show.remove(); hide.remove(); setKb(0); };
+  }, [visible]);
+  const onRootLayout = (e) => {
+    const h = e.nativeEvent.layout.height;
+    if (!kb || !baseH.current) baseH.current = Math.max(baseH.current, h);
+    setRootH(h);
+  };
+  const alreadyResized = kb && baseH.current ? Math.max(0, baseH.current - rootH) : 0;
+  const lift = kb ? Math.max(0, kb - alreadyResized) : 0;
+  return { lift, rootH, onRootLayout };
+};
+
 export const Sheet = ({ visible, onClose, title, children, full, maxHeight = '85%' }) => {
   const insets = useSafeAreaInsets();
+  const { lift, rootH, onRootLayout } = useAndroidKeyboardLift(visible);
+  // While the keyboard is up, the sheet must fit in the space above it (its content scrolls).
+  const sheetMax = lift && rootH ? Math.max(200, rootH - lift - insets.top - 12) : (full ? '100%' : maxHeight);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, paddingBottom: lift }} onLayout={onRootLayout}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={onClose} />
-        <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: full ? '100%' : maxHeight, paddingBottom: insets.bottom + 8, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
+        <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: sheetMax, paddingBottom: lift ? 8 : insets.bottom + 8, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
           <View style={{ alignItems: 'center', paddingTop: 8 }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.gray200 }} /></View>
           {title ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 }}>

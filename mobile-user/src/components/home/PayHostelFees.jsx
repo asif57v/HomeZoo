@@ -8,6 +8,8 @@ import paymentService from '../../services/paymentService';
 import toast from '../../store/toastStore';
 import { colors } from '../../theme';
 import { errMsg } from '../../utils/format';
+import { downloadSlipPdf } from '../../lib/paymentSlip';
+import useAuthStore from '../../store/authStore';
 
 const Label = ({ icon: Icon, children }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
@@ -30,7 +32,7 @@ export default function PayHostelFees({ title }) {
   const verifySim = async (hostelFeeId, receiptNumber, orderId) => {
     await new Promise((r) => setTimeout(r, 1200));
     const res = await apiService.post('/hostel-fees/verify', { razorpay_order_id: orderId, razorpay_payment_id: 'pay_hz_' + Date.now().toString().slice(-8), hostelFeeId, receiptNumber, isSimulated: true });
-    if (res.data.success) setReceipt(res.data.receipt); else toast.error('Payment processing failed. Please try again.');
+    if (res.data.success) setReceipt({ ...res.data.receipt, hostelFeeId }); else toast.error('Payment processing failed. Please try again.');
   };
 
   const proceed = async () => {
@@ -59,13 +61,30 @@ export default function PayHostelFees({ title }) {
           razorpay_order_id: response.razorpay_order_id, razorpay_payment_id: response.razorpay_payment_id,
           razorpay_signature: response.razorpay_signature, hostelFeeId, receiptNumber,
         });
-        if (verifyRes.data.success) setReceipt(verifyRes.data.receipt); else toast.error('Payment verification failed: ' + (verifyRes.data.message || 'Unknown error'));
+        if (verifyRes.data.success) setReceipt({ ...verifyRes.data.receipt, hostelFeeId }); else toast.error('Payment verification failed: ' + (verifyRes.data.message || 'Unknown error'));
       } else {
         await verifySim(hostelFeeId, receiptNumber, order.id);
       }
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to process payment. Please try again.');
     } finally { setLoading(false); }
+  };
+
+  const [pdfBusy, setPdfBusy] = useState(false);
+  // Full A4 slip (same as Payments & Slips); falls back to plain-text share if it fails.
+  const downloadPdf = async () => {
+    if (pdfBusy) return;
+    if (!receipt?.hostelFeeId) { shareReceipt(); return; }
+    try {
+      setPdfBusy(true);
+      const res = await apiService.get(`/my-payments/hostel/${receipt.hostelFeeId}/slip`);
+      if (!res.data.success) throw new Error(res.data.message);
+      await downloadSlipPdf(res.data.slip, { copyLabel: 'CUSTOMER COPY', generatedBy: useAuthStore.getState().user?.name || '' });
+    } catch {
+      shareReceipt();
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   const shareReceipt = () => {
@@ -143,7 +162,7 @@ export default function PayHostelFees({ title }) {
                   <Text style={{ color: colors.gray500, fontSize: 13 }}>{k}:</Text><Text style={{ fontWeight: '700', color: colors.gray900, fontSize: 13, flexShrink: 1, textAlign: 'right' }}>{v}</Text>
                 </View>))}
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                <Button title="Share Receipt" variant="outline" onPress={shareReceipt} style={{ flex: 1 }} />
+                <Button title="Download PDF" variant="outline" loading={pdfBusy} onPress={downloadPdf} style={{ flex: 1 }} />
                 <Button title="Done" onPress={() => { setReceipt(null); setOpen(false); setForm({ studentName: '', studentId: '', hostelName: '', feePeriod: month, amount: '8500' }); }} style={{ flex: 1 }} />
               </View>
             </View>

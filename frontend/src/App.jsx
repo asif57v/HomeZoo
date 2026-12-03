@@ -31,6 +31,7 @@ const ListingPage = React.lazy(() => import('./pages/user/ListingPage'));
 const PartnerPublicProfile = React.lazy(() => import('./pages/user/PartnerPublicProfile'));
 const BookingConfirmationPage = React.lazy(() => import('./pages/user/BookingConfirmationPage'));
 const WalletPage = React.lazy(() => import('./pages/user/WalletPage'));
+const PaymentHistoryPage = React.lazy(() => import('./pages/user/PaymentHistoryPage'));
 const PaymentPage = React.lazy(() => import('./pages/user/PaymentPage'));
 const SupportPage = React.lazy(() => import('./pages/user/SupportPage'));
 const ReferAndEarnPage = React.lazy(() => import('./pages/user/ReferAndEarnPage'));
@@ -508,6 +509,7 @@ function App() {
                 <Route path="bookings" element={<PartnerBookings />} />
                 <Route path="bookings/:id" element={<PartnerBookingDetail />} />
                 <Route path="wallet" element={<PartnerWallet />} />
+                <Route path="payment-slips" element={<PaymentHistoryPage />} />
                 <Route path="reviews" element={<PartnerReviews />} />
                 <Route path="transactions" element={<PartnerTransactions />} />
                 <Route path="notifications" element={<PartnerNotifications />} />
@@ -588,6 +590,7 @@ function App() {
               <Route path="/profile/edit" element={<ProfileEdit />} />
               <Route path="/bookings" element={<BookingsPage />} />
               <Route path="/wallet" element={<WalletPage />} />
+              <Route path="/payment-history" element={<PaymentHistoryPage />} />
               <Route path="/payment" element={<PaymentPage />} />
               <Route path="/checkout" element={<BookingCheckoutPage />} />
               <Route path="/booking-confirmation" element={<BookingConfirmationPage />} />

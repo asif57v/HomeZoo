@@ -8,7 +8,7 @@ import {
 import toast from 'react-hot-toast';
 import adminService from '../../../services/adminService';
 import useAdminStore from '../store/adminStore';
-import { printSlip } from '../utils/paymentSlip';
+import { printSlip } from '../../../utils/paymentSlip';
 
 // Fetches full slip data and opens print / "Save as PDF".
 const useSlipDownload = () => {
@@ -20,7 +20,8 @@ const useSlipDownload = () => {
             setBusyId(key);
             const res = await adminService.getPaymentSlip(payment.type, payment.id);
             if (!res.success || !res.slip) throw new Error(res.message);
-            await printSlip(res.slip, { generatedBy: admin?.name || admin?.email || '' });
+            const who = admin?.name || admin?.email || '';
+            await printSlip(res.slip, { generatedBy: who ? `${who} (Admin)` : '' });
         } catch (error) {
             toast.error(error.response?.data?.message || 'Could not generate slip');
         } finally {

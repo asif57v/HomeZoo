@@ -1,5 +1,5 @@
-// Builds a full A4 payment slip (admin copy) and opens the browser print
-// dialog, where the admin can print it or choose "Save as PDF".
+// Builds a full A4 payment slip and opens the browser print dialog, where it
+// can be printed or saved with "Save as PDF". Used by admin and user pages.
 
 const esc = (v) => String(v ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -60,7 +60,7 @@ const section = (title, pairs) => {
     return body ? `<div class="box"><h3>${esc(title)}</h3><table class="kv">${body}</table></div>` : '';
 };
 
-export const buildSlipHtml = (slip, { generatedBy } = {}) => {
+export const buildSlipHtml = (slip, { generatedBy, copyLabel = 'ADMIN COPY' } = {}) => {
     const t = THEME[slip.type];
     const st = STATUS[slip.status] || { label: String(slip.status || '').toUpperCase(), color: '#374151' };
     const isHostel = slip.type === 'hostel';
@@ -175,7 +175,7 @@ export const buildSlipHtml = (slip, { generatedBy } = {}) => {
     </div>
     <div class="doc-title">
       <h1>${esc(t.title)}</h1>
-      <span class="copy">ADMIN COPY</span>
+      <span class="copy">${esc(copyLabel)}</span>
     </div>
   </div>
 
@@ -206,7 +206,7 @@ export const buildSlipHtml = (slip, { generatedBy } = {}) => {
     <div>
       This is a computer-generated receipt and does not require a physical signature.<br/>
       ${supportLine ? `Support — ${esc(supportLine)}<br/>` : ''}
-      Generated on ${esc(dt(new Date()))}${generatedBy ? ` by ${esc(generatedBy)} (Admin)` : ''}
+      Generated on ${esc(dt(new Date()))}${generatedBy ? ` by ${esc(generatedBy)}` : ''}
     </div>
     <div class="sign">For Hoomzo<b>Authorised Signatory</b></div>
   </div>

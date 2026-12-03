@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { Menu, Wallet, Bell, Home, X, User, Building, List, Crown, History, Shield, FileText, HelpCircle, LogOut, LayoutDashboard, ChevronRight, Settings, Edit3, Info, Phone, Calendar, ArrowLeft } from 'lucide-react-native';
+import { Menu, Wallet, Bell, Home, X, User, Building, List, Crown, History, Shield, FileText, HelpCircle, LogOut, LayoutDashboard, ChevronRight, Settings, Edit3, Info, Phone, Calendar, ArrowLeft, Receipt } from 'lucide-react-native';
 import { Text } from '../ui';
 import { hotelService } from '../../services/apiService';
 import walletService from '../../services/walletService';
@@ -31,7 +31,7 @@ export const PartnerDrawer = ({ isOpen, onClose }) => {
   const go = (p) => { onClose(); setTimeout(() => router.push(p), 50); };
   const groups = [
     { title: 'Overview', items: [[LayoutDashboard, 'Dashboard', '/hotel/partner-dashboard']] },
-    { title: 'Growth & Finance', items: [[Wallet, 'Wallet', '/hotel/wallet'], [Crown, 'Subscription Plans', '/hotel/subscriptions'], [History, 'Enquiry History', '/hotel/bookings']] },
+    { title: 'Growth & Finance', items: [[Wallet, 'Wallet', '/hotel/wallet'], [Crown, 'Subscription Plans', '/hotel/subscriptions'], [Receipt, 'Payments & Slips', '/payment-history?tab=subscription'], [History, 'Enquiry History', '/hotel/bookings']] },
     { title: 'Management', items: [[Building, 'My Properties', '/hotel/properties'], [Calendar, 'Manage Inventory', '/hotel/inventory-properties'], [List, 'Reviews & Ratings', '/hotel/reviews'], [Bell, 'Notifications', '/hotel/notifications']] },
     { title: 'Support & Legal', items: [[HelpCircle, 'Help & Support', '/hotel/support'], [FileText, 'Terms & Conditions', '/hotel/terms'], [Shield, 'Privacy Policy', '/hotel/privacy'], [Info, 'About HoomZo Partner', '/hotel/about'], [Phone, 'Contact HoomZo Team', '/hotel/contact'], [Settings, 'Settings', '/hotel/settings']] },
   ].map((g) => ({ ...g, items: g.items.filter((i) => subscriptionEnabled || i[2] !== '/hotel/subscriptions') }));

@@ -24,6 +24,7 @@ import paymentService from '../../services/paymentService';
 import apiService from '../../services/apiService';
 import { useNavigate } from 'react-router-dom';
 import { requireLogin } from '../../utils/authGate';
+import { printSlip } from '../../utils/paymentSlip';
 
 // Custom SVG Icons for authentic payment brand visuals
 const PhonePeIcon = () => (
@@ -177,7 +178,7 @@ const PayHostelFeesSection = ({ title }) => {
           });
 
           if (verifyRes.data.success) {
-            setReceiptData(verifyRes.data.receipt);
+            setReceiptData({ ...verifyRes.data.receipt, hostelFeeId });
           } else {
             alert('Payment verification failed: ' + (verifyRes.data.message || 'Unknown error'));
           }
@@ -211,14 +212,29 @@ const PayHostelFeesSection = ({ title }) => {
     });
 
     if (verifyRes.data.success) {
-      setReceiptData(verifyRes.data.receipt);
+      setReceiptData({ ...verifyRes.data.receipt, hostelFeeId });
     } else {
       alert('Payment processing failed. Please try again.');
     }
   };
 
-  const handlePrintReceipt = () => {
-    window.print();
+  const [slipBusy, setSlipBusy] = useState(false);
+  // Full A4 slip (same as Payments & Slips). Falls back to printing the modal.
+  const handlePrintReceipt = async () => {
+    if (slipBusy) return;
+    if (!receiptData?.hostelFeeId) { window.print(); return; }
+    try {
+      setSlipBusy(true);
+      const res = await apiService.get(`/my-payments/hostel/${receiptData.hostelFeeId}/slip`);
+      if (!res.data.success || !res.data.slip) throw new Error(res.data.message);
+      let name = '';
+      try { name = JSON.parse(localStorage.getItem('user') || '{}').name || ''; } catch { /* ignore */ }
+      await printSlip(res.data.slip, { copyLabel: 'CUSTOMER COPY', generatedBy: name });
+    } catch {
+      window.print();
+    } finally {
+      setSlipBusy(false);
+    }
   };
 
   return (
@@ -520,8 +536,8 @@ const PayHostelFeesSection = ({ title }) => {
                     onClick={handlePrintReceipt}
                     className="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2"
                   >
-                    <Printer size={16} />
-                    <span>Print Receipt</span>
+                    {slipBusy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                    <span>{slipBusy ? 'Preparing…' : 'Download Slip'}</span>
                   </button>
                   <button
                     onClick={() => {

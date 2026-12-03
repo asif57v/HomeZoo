@@ -3,7 +3,7 @@ import { View, Modal, TouchableOpacity, ScrollView, Pressable } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { X, User, Wallet, Heart, Gift, HelpCircle, FileText, Shield, ChevronRight, LogOut, Settings, BookOpen, Building, Bell, Edit3, Video, LayoutDashboard } from 'lucide-react-native';
+import { X, User, Wallet, Heart, Gift, HelpCircle, FileText, Shield, ChevronRight, LogOut, Settings, BookOpen, Building, Bell, Edit3, Video, LayoutDashboard, Receipt } from 'lucide-react-native';
 import { Text } from './ui';
 import { userService } from '../services/apiService';
 import useAuthStore from '../store/authStore';
@@ -80,6 +80,7 @@ export default function MobileMenu({ isOpen, onClose }) {
               <Item icon={Video} label="Reels" onPress={() => go('/reels')} />
               <Item icon={Heart} label="Wishlist" onPress={() => go('/wishlist')} />
               <Item icon={Wallet} label="View Wallet" onPress={() => go('/wallet')} />
+              <Item icon={Receipt} label="Payments & Slips" onPress={() => go(user ? '/payment-history' : '/login')} />
             </Section>
             <Section title="Grow with HOOMZO">
               <Item icon={Building} label="List Your Property" onPress={() => go('/hotel/join')} />

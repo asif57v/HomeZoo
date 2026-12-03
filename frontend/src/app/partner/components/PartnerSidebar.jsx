@@ -7,7 +7,7 @@ import {
     CreditCard, History, Shield,
     FileText, HelpCircle, LogOut,
     LayoutDashboard,
-    ChevronRight, Wallet, Bell, Settings, Edit3, Info, Phone, Calendar
+    ChevronRight, Wallet, Bell, Settings, Edit3, Info, Phone, Calendar, Receipt
 } from 'lucide-react';
 import usePartnerStore from '../store/partnerStore';
 import logo from '../../../assets/rokologin-removebg-preview.png';
@@ -76,6 +76,7 @@ const PartnerSidebar = ({ isOpen, onClose }) => {
             items: [
                 { icon: Wallet, label: 'Wallet', path: '/hotel/wallet' },
                 { icon: Crown, label: 'Subscription Plans', path: '/hotel/subscriptions' },
+                { icon: Receipt, label: 'Payments & Slips', path: '/hotel/payment-slips?tab=subscription' },
                 { icon: History, label: 'Enquiry History', path: '/hotel/bookings' },
             ]
         },

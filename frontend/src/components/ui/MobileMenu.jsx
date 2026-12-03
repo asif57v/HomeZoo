@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, User, Wallet, Heart, Gift, HelpCircle, FileText, Shield, ChevronRight, LogOut, Settings, BookOpen, Building, Briefcase, Bell, Edit3, Video, LayoutDashboard } from 'lucide-react';
+import { X, User, Wallet, Heart, Gift, HelpCircle, FileText, Shield, ChevronRight, LogOut, Settings, BookOpen, Building, Briefcase, Bell, Edit3, Video, LayoutDashboard, Receipt } from 'lucide-react';
 import logo from '../../assets/rokologin-removebg-preview.png';
 import { userService, authService } from '../../services/apiService';
 import { detectPlatform } from '../../utils/firebase';
@@ -62,6 +62,7 @@ const MobileMenu = ({ isOpen, onClose }) => {
         { icon: Video, label: 'Reels', path: '/reels' },
         { icon: Heart, label: 'Wishlist', path: '/wishlist' },
         { icon: Wallet, label: 'View Wallet', path: '/wallet' },
+        { icon: Receipt, label: 'Payments & Slips', path: '/payment-history' },
     ];
 
     const growthItems = [
