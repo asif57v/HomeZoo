@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
     Building2, Crown, IndianRupee, Search, Download, X, ChevronLeft, ChevronRight,
-    Receipt, Clock, Copy, RefreshCw, Layers, FileDown, Loader2
+    Receipt, Clock, Copy, RefreshCw, Layers, FileDown, Loader2, Film
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import adminService from '../../../services/adminService';
@@ -70,8 +70,23 @@ const TYPE_STYLES = {
         cardIcon: 'bg-violet-600 text-white',
         tabActive: 'bg-violet-600 text-white border-violet-600',
         modalHeader: 'bg-violet-600'
+    },
+    reel: {
+        label: 'Reel Upload',
+        icon: Film,
+        badge: 'bg-rose-100 text-rose-800 border-rose-200',
+        rowBorder: 'border-l-rose-500',
+        rowHover: 'hover:bg-rose-50/60',
+        amount: 'text-rose-700',
+        card: 'bg-linear-to-br from-rose-50 to-pink-50 border-rose-200',
+        cardIcon: 'bg-rose-500 text-white',
+        tabActive: 'bg-rose-500 text-white border-rose-500',
+        modalHeader: 'bg-rose-500'
     }
 };
+
+// Reel payments have no printable slip yet
+const hasSlip = (payment) => payment.type !== 'reel';
 
 const STATUS_STYLES = {
     paid: 'bg-green-100 text-green-700',
@@ -165,7 +180,19 @@ const PaymentDetailModal = ({ payment, onClose, onDownload, busy }) => {
                         )}
                     </div>
 
-                    {payment.type === 'hostel' ? (
+                    {payment.type === 'reel' ? (
+                        <>
+                            <DetailRow label="Paid By" value={d.accountName} />
+                            <DetailRow label="Phone" value={d.accountPhone} />
+                            <DetailRow label="Email" value={d.accountEmail} />
+                            <DetailRow label="Account Type" value={d.accountType} />
+                            <DetailRow label="Reel Length" value={d.durationSec ? `${d.durationSec} sec` : ''} />
+                            <DetailRow label="Free Limit" value={d.freeDurationSec ? `${d.freeDurationSec} sec` : ''} />
+                            <DetailRow label="Reel" value={d.reelPublished ? (d.reelCaption || 'Published') : 'Not published yet'} />
+                            <DetailRow label="Order Created" value={fmtDate(d.createdAt)} />
+                            <DetailRow label="Paid At" value={fmtDate(d.paidAt)} />
+                        </>
+                    ) : payment.type === 'hostel' ? (
                         <>
                             <DetailRow label="Receipt No." value={d.receiptNumber} copy />
                             <DetailRow label="Student Name" value={d.studentName} />
@@ -200,9 +227,11 @@ const PaymentDetailModal = ({ payment, onClose, onDownload, busy }) => {
                         </p>
                     )}
                 </div>
-                <div className="px-6 py-4 border-t border-gray-100 bg-gray-50">
-                    <SlipButton payment={payment} onDownload={onDownload} busy={busy} />
-                </div>
+                {hasSlip(payment) && (
+                    <div className="px-6 py-4 border-t border-gray-100 bg-gray-50">
+                        <SlipButton payment={payment} onDownload={onDownload} busy={busy} />
+                    </div>
+                )}
             </motion.div>
         </div>
     );
@@ -220,7 +249,7 @@ const toCsv = (rows) => {
 
 const AdminPayments = () => {
     const [searchParams, setSearchParams] = useSearchParams();
-    const initialType = ['hostel', 'subscription'].includes(searchParams.get('type')) ? searchParams.get('type') : 'all';
+    const initialType = ['hostel', 'subscription', 'reel'].includes(searchParams.get('type')) ? searchParams.get('type') : 'all';
 
     const [type, setType] = useState(initialType);
     const [status, setStatus] = useState('paid');
@@ -302,7 +331,8 @@ const AdminPayments = () => {
     const TABS = [
         { key: 'all', label: 'All Payments', icon: Layers, active: 'bg-gray-900 text-white border-gray-900' },
         { key: 'hostel', label: 'Hostel Fee', icon: Building2, active: TYPE_STYLES.hostel.tabActive },
-        { key: 'subscription', label: 'Subscriptions', icon: Crown, active: TYPE_STYLES.subscription.tabActive }
+        { key: 'subscription', label: 'Subscriptions', icon: Crown, active: TYPE_STYLES.subscription.tabActive },
+        { key: 'reel', label: 'Reel Uploads', icon: Film, active: TYPE_STYLES.reel.tabActive }
     ];
 
     return (
@@ -322,7 +352,7 @@ const AdminPayments = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Payments</h1>
-                    <p className="text-gray-500 text-sm">Every hostel fee and partner subscription payment, with receipt and Razorpay IDs.</p>
+                    <p className="text-gray-500 text-sm">Every hostel fee, partner subscription and reel upload payment, with receipt and Razorpay IDs.</p>
                 </div>
                 <div className="flex gap-2">
                     <button
@@ -342,14 +372,14 @@ const AdminPayments = () => {
             </div>
 
             {/* Summary */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                     <div className="flex items-start justify-between">
                         <div>
                             <p className="text-sm font-semibold text-gray-700">Total Collected</p>
                             <p className="text-2xl font-black mt-1 text-gray-900">{currency(summary?.grandTotal)}</p>
                             <p className="text-xs text-gray-500 mt-1">
-                                {(summary?.hostel?.count || 0) + (summary?.subscription?.count || 0)} paid payments
+                                {(summary?.hostel?.count || 0) + (summary?.subscription?.count || 0) + (summary?.reel?.count || 0)} paid payments
                                 {(from || to || search) ? ' (filtered)' : ''}
                             </p>
                         </div>
@@ -375,6 +405,19 @@ const AdminPayments = () => {
                     count={summary?.subscription?.count || 0}
                     extra={summary?.subscription?.legacyCount > 0 && (
                         <p className="mt-2 text-[11px] text-gray-500">Includes {summary.subscription.legacyCount} older record(s)</p>
+                    )}
+                />
+                <SummaryCard
+                    type="reel"
+                    total={summary?.reel?.total}
+                    count={summary?.reel?.count || 0}
+                    extra={summary?.reel?.pendingCount > 0 && (
+                        <button
+                            onClick={() => { setType('reel'); changeFilter(setStatus)('pending'); }}
+                            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-yellow-800 bg-yellow-100 px-2 py-0.5 rounded-full hover:bg-yellow-200"
+                        >
+                            <Clock size={11} /> {summary.reel.pendingCount} pending / not completed
+                        </button>
                     )}
                 />
             </div>
@@ -403,7 +446,7 @@ const AdminPayments = () => {
                             <input
                                 value={searchInput}
                                 onChange={(e) => setSearchInput(e.target.value)}
-                                placeholder="Name, receipt, hostel, plan, payment ID…"
+                                placeholder="Name, phone, receipt, hostel, plan, payment ID…"
                                 className="pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg text-sm w-64 focus:outline-none focus:ring-2 focus:ring-gray-200"
                             />
                         </div>
@@ -413,8 +456,8 @@ const AdminPayments = () => {
                             className="border border-gray-200 rounded-lg text-sm px-2 py-1.5"
                         >
                             <option value="paid">Paid</option>
-                            <option value="pending">Pending (hostel)</option>
-                            <option value="failed">Failed (hostel)</option>
+                            <option value="pending">Pending (hostel, reel)</option>
+                            <option value="failed">Failed (hostel, reel)</option>
                             <option value="all">All statuses</option>
                         </select>
                         <input type="date" value={from} max={to || undefined} onChange={(e) => changeFilter(setFrom)(e.target.value)} className="border border-gray-200 rounded-lg text-sm px-2 py-1.5" />
@@ -492,12 +535,14 @@ const AdminPayments = () => {
                                             {p.legacy && <span className="ml-1 text-[10px] text-gray-400">older</span>}
                                         </td>
                                         <td className="p-4 text-center">
-                                            <SlipButton
-                                                compact
-                                                payment={p}
-                                                onDownload={downloadSlip}
-                                                busy={slipBusyId === `${p.type}-${p.id}`}
-                                            />
+                                            {hasSlip(p) ? (
+                                                <SlipButton
+                                                    compact
+                                                    payment={p}
+                                                    onDownload={downloadSlip}
+                                                    busy={slipBusyId === `${p.type}-${p.id}`}
+                                                />
+                                            ) : <span className="text-gray-300">—</span>}
                                         </td>
                                     </tr>
                                 );

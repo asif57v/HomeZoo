@@ -113,13 +113,13 @@ export default function PartnerSubscriptions() {
       toast('Initializing payment...');
       const { order, key } = await subscriptionService.createSubscriptionOrder(plan._id);
       let r;
-      try { r = await paymentService.openCheckout({ key, amount: order.amount, currency: order.currency, name: 'HoomZo Partner', description: `Subscription: ${plan.name}`, order_id: order.id, prefill: { name: user.name, email: user.email, contact: user.phone }, theme: { color: '#005CA8' } }); }
+      try { r = await paymentService.openCheckout({ key, amount: order.amount, currency: order.currency, name: 'HoomZo Partner', description: `Subscription: ${plan.name}`, order_id: order.id, prefill: { name: user?.name }, theme: { color: '#005CA8' } }); }
       catch (e) { toast.error(errMsg(e, 'Payment Failed')); return; }
       try {
         toast('Verifying payment...');
         const v = await subscriptionService.verifySubscription({ razorpay_order_id: r.razorpay_order_id, razorpay_payment_id: r.razorpay_payment_id, razorpay_signature: r.razorpay_signature, planId: plan._id });
         if (v.success) { toast.success('Subscription Activated!'); setCurrentSub(v.subscription); load(); } else toast.error('Verification Failed');
-      } catch { toast.error('Payment verification failed'); }
+      } catch (e) { toast.error(e?.response?.data?.message || 'Payment verification failed'); }
     } catch (e) { toast.error(e?.response?.data?.message || errMsg(e, 'Failed to initiate purchase')); } finally { setProcessing(false); }
   };
 

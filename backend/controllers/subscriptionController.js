@@ -8,6 +8,8 @@ import crypto from 'crypto';
 import PaymentConfig from '../config/payment.config.js';
 import notificationService from '../services/notificationService.js';
 import { getFeatureFlags } from '../middlewares/featureGuards.js';
+import { isValidCheckoutSignature, PaymentVerificationError } from '../services/razorpayService.js';
+import { processPaidOrder, sendPaymentResult, sendPaymentError } from '../services/paymentFulfillment.js';
 
 // Initialize Razorpay
 let razorpay;
@@ -302,111 +304,37 @@ export const createSubscriptionOrder = async (req, res) => {
  * @desc    Verify Razorpay Payment & Activate Subscription
  * @route   POST /api/subscriptions/verify
  * @access  Private (Partner)
+ * The plan and partner come from the Razorpay order notes, not from the request body.
  */
 export const verifySubscription = async (req, res) => {
     try {
-        const { razorpay_order_id, razorpay_payment_id, razorpay_signature, planId } = req.body;
-        const partnerId = req.user._id || req.user.id;
+        const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
-        // 1. Verify Signature
-        const body = razorpay_order_id + "|" + razorpay_payment_id;
-        const expectedSignature = crypto
-            .createHmac("sha256", PaymentConfig.razorpayKeySecret)
-            .update(body.toString())
-            .digest("hex");
-
-        if (expectedSignature !== razorpay_signature) {
+        if (!isValidCheckoutSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
             return res.status(400).json({ success: false, message: "Invalid signature" });
         }
 
-        // 2. Activate Subscription
-        const plan = await SubscriptionPlan.findById(planId);
-        if (!plan) return res.status(404).json({ message: 'Plan not found during activation' });
+        const partner = await resolvePartnerForUser(req.user);
+        const callerIds = [partner?._id, req.user._id, req.user.id].filter(Boolean).map(String);
 
-        const expiryDate = new Date();
-        expiryDate.setDate(expiryDate.getDate() + plan.durationDays);
-
-        const partner = await resolvePartnerForUser(req.user) || await Partner.findById(partnerId);
-
-        // Logic: Reset properties count or carry over? 
-        // Usually, upgrading/renewing gives fresh capacity for that tier, 
-        // OR we just set the new max limit. 
-        // The requirement says "jab plan ke according number of property hotel patner add kar chuka ho to vo fir se property add nahi kar sakta he".
-        // This implies `propertiesAdded` is a counter for the *current* plan cycle. 
-        // If I renew, my counter technically should reset for *new* additions if it was a usage-based limit, 
-        // BUT usually "Max 5 properties" means "Total Active Properties". 
-        // If I have 5, and I renew a 5-property plan, I still have 5. I can't add more. 
-        // If I upgrade to 10, I can add 5 more. 
-        // So, we don't necessarily reset `propertiesAdded`. We just check `propertiesAdded < maxProperties` in the Guard logic.
-        // However, the `propertiesAdded` field in Partner schema needs to stay accurate to *actual* properties in DB.
-        // We should probably sync it with `Property.countDocuments({ partnerId })` to be safe, but for now let's leave it as is 
-        // and assume the Add Property flow increments it. 
-
-        partner.subscription = {
-            planId: plan._id,
-            status: 'active',
-            startDate: new Date(),
-            expiryDate: expiryDate,
-            propertiesAdded: 0, // fresh count for each new subscription
-            transactionId: razorpay_payment_id,
-            leadsUsedThisMonth: 0, // Reset/Initialize leads
-            isPaused: false
-        };
-
-        await partner.save();
-        await partner.populate('subscription.planId');
-
-        // Permanent payment record for the admin Payments page
-        // (upsert on payment id so a retried /verify does not double-count).
-        try {
-            await SubscriptionPayment.updateOne(
-                { razorpayPaymentId: razorpay_payment_id },
-                {
-                    $setOnInsert: {
-                        partnerId: partner._id,
-                        partnerName: partner.name,
-                        partnerPhone: partner.phone,
-                        partnerEmail: partner.email,
-                        planId: plan._id,
-                        planName: plan.name,
-                        planTier: plan.tier,
-                        durationDays: plan.durationDays,
-                        amount: plan.price,
-                        razorpayOrderId: razorpay_order_id,
-                        razorpayPaymentId: razorpay_payment_id,
-                        paymentStatus: 'paid',
-                        startDate: partner.subscription.startDate,
-                        expiryDate: partner.subscription.expiryDate,
-                        paidAt: new Date()
-                    }
-                },
-                { upsert: true }
-            );
-        } catch (recErr) {
-            console.error('Failed to record subscription payment:', recErr.message);
-        }
-
-        // NOTIFICATION: Notify Partner
-        notificationService.sendToUser(partner._id, {
-            title: 'Subscription Activated! 💎',
-            body: `Your "${plan.name}" plan is active until ${expiryDate.toLocaleDateString('en-IN')}.`
-        }, { type: 'subscription_activated', planId: plan._id, url: '/partner/subscriptions' }, 'partner').catch(e => console.error(e));
-
-        // NOTIFICATION: Notify Admins
-        notificationService.sendToAdmins({
-            title: 'New Subscription Purchased 💵',
-            body: `${partner.name || 'Partner'} purchased "${plan.name}" plan (₹${plan.price}).`
-        }, { type: 'admin_subscription', planId: plan._id, partnerId: partner._id, url: '/admin/payments?type=subscription' }).catch(e => console.error(e));
-
-        res.json({
-            success: true,
-            message: 'Subscription activated successfully',
-            subscription: partner.subscription
+        const result = await processPaidOrder({
+            orderId: razorpay_order_id,
+            paymentId: razorpay_payment_id,
+            source: 'verify',
+            authorize: (order, type) => {
+                if (type !== 'subscription') throw new PaymentVerificationError('This payment is not for a subscription');
+                if (!callerIds.includes(String(order.notes?.partnerId))) {
+                    throw new PaymentVerificationError('Not allowed', 403);
+                }
+            }
         });
 
+        return sendPaymentResult(res, result, (data) => ({
+            message: 'Subscription activated successfully',
+            subscription: data.subscription
+        }));
     } catch (error) {
-        console.error('Verify Subscription Error:', error);
-        res.status(500).json({ success: false, message: 'Payment verification failed' });
+        return sendPaymentError(res, error, 'Payment verification failed');
     }
 };
 /**

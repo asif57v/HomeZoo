@@ -51,3 +51,7 @@ release/
 
 # local Claude Code settings
 .claude/
+
+# signing
+android/key.properties
+*.keystore.properties

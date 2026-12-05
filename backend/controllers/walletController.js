@@ -10,6 +10,8 @@ import crypto from 'crypto';
 import axios from 'axios';
 import Joi from 'joi';
 import notificationService from '../services/notificationService.js';
+import { isRazorpayConfigured, isValidCheckoutSignature, PaymentVerificationError } from '../services/razorpayService.js';
+import { processPaidOrder, sendPaymentResult, sendPaymentError } from '../services/paymentFulfillment.js';
 
 // Initialize Razorpay
 let razorpay;
@@ -714,59 +716,45 @@ export const createAddMoneyOrder = async (req, res) => {
  * @desc    Verify Add Money Payment
  * @route   POST /api/wallet/verify-add-money
  * @access  Private (Partner)
+ * The credited amount is the Razorpay order amount, never the amount sent by the client.
  */
 export const verifyAddMoneyPayment = async (req, res) => {
   try {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, amount } = req.body;
-    const parsedAmount = Number(amount);
 
-    if (!parsedAmount || isNaN(parsedAmount) || parsedAmount <= 0) {
-      return res.status(400).json({ message: 'Invalid payment amount' });
-    }
-
-    // Verify signature if Razorpay is live and signature is provided
-    if (razorpay && !razorpay.isMock && PaymentConfig.razorpayKeySecret && razorpay_signature && razorpay_order_id && razorpay_payment_id) {
-      const sign = razorpay_order_id + '|' + razorpay_payment_id;
-      const expectedSign = crypto
-        .createHmac('sha256', PaymentConfig.razorpayKeySecret)
-        .update(sign.toString())
-        .digest('hex');
-
-      if (razorpay_signature !== expectedSign) {
-        return res.status(400).json({ message: 'Invalid payment signature' });
+    // Development only: no Razorpay keys, simulated order from createAddMoneyOrder
+    if (!isRazorpayConfigured()) {
+      const parsedAmount = Number(amount);
+      if (!String(razorpay_order_id || '').startsWith('order_sim_') || !parsedAmount || parsedAmount <= 0) {
+        return res.status(400).json({ message: 'Invalid payment' });
       }
+      const wallet = await Wallet.getUnifiedWallet(req.user._id);
+      if (!wallet) return res.status(404).json({ message: 'Wallet not found' });
+      await wallet.credit(parsedAmount, 'Wallet Top-up', `pay_sim_${Date.now()}`, 'topup');
+      return res.json({ success: true, message: 'Wallet credited successfully', newBalance: wallet.balance });
     }
 
-    // Find single unified wallet
-    let wallet = await Wallet.getUnifiedWallet(req.user._id);
-    if (!wallet) {
-      return res.status(404).json({ message: 'Wallet not found' });
+    if (!isValidCheckoutSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
+      return res.status(400).json({ success: false, message: 'Invalid payment signature' });
     }
 
-    // Credit wallet
-    await wallet.credit(
-      parsedAmount,
-      `Wallet Top-up`,
-      razorpay_payment_id || `pay_sim_${Date.now()}`,
-      'topup'
-    );
-
-    const role = req.user.role || 'partner';
-
-    // Send Notification
-    notificationService.sendToUser(req.user._id, {
-      title: 'Wallet Credited 💳',
-      body: `₹${parsedAmount} has been added to your wallet. Current balance: ₹${wallet.balance}`
-    }, { type: 'wallet_topup', url: role === 'partner' ? '/hotel/wallet' : '/wallet' }, role).catch(e => console.error(e));
-
-    res.json({
-      success: true,
-      message: 'Wallet credited successfully',
-      newBalance: wallet.balance
+    const result = await processPaidOrder({
+      orderId: razorpay_order_id,
+      paymentId: razorpay_payment_id,
+      source: 'verify',
+      authorize: (order, type) => {
+        if (type !== 'wallet_topup') throw new PaymentVerificationError('This payment is not a wallet top-up');
+        if (String(order.notes?.userId) !== String(req.user._id)) {
+          throw new PaymentVerificationError('Not allowed', 403);
+        }
+      }
     });
 
+    return sendPaymentResult(res, result, (data) => ({
+      message: 'Wallet credited successfully',
+      newBalance: data.newBalance
+    }));
   } catch (error) {
-    console.error('Verify Add Money Error:', error);
-    res.status(500).json({ message: error?.message || 'Payment verification failed' });
+    return sendPaymentError(res, error, 'Payment verification failed');
   }
 };

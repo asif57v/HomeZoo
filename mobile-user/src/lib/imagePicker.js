@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import toast from '../store/toastStore';
@@ -31,6 +31,14 @@ const compress = async (file, maxDim = 1600, quality = 0.8) => {
   } catch { return file; }
 };
 
+// Android uses the system Photo Picker, which needs no READ_MEDIA_* permission (those are
+// blocked in app.json/manifest for Play photo & video policy). iOS still asks for library access.
+const ensureLibraryAccess = async () => {
+  if (Platform.OS === 'android') return true;
+  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  return perm.granted || perm.accessPrivileges === 'limited';
+};
+
 export const pickImages = async ({ multiple = false, source, compressImages = true } = {}) => {
   const src = source || (await askImageSource());
   if (!src) return [];
@@ -41,8 +49,7 @@ export const pickImages = async ({ multiple = false, source, compressImages = tr
       if (!perm.granted) { toast.error('Camera permission is required to take a photo'); return []; }
       result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 });
     } else {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted && perm.accessPrivileges !== 'limited') { toast.error('Photo library permission is required'); return []; }
+      if (!(await ensureLibraryAccess())) { toast.error('Photo library permission is required'); return []; }
       result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: multiple, quality: 0.9, selectionLimit: multiple ? 20 : 1 });
     }
     if (result.canceled || !result.assets?.length) return [];
@@ -56,8 +63,7 @@ export const pickImages = async ({ multiple = false, source, compressImages = tr
 
 export const pickVideo = async () => {
   try {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted && perm.accessPrivileges !== 'limited') { toast.error('Media permission is required'); return null; }
+    if (!(await ensureLibraryAccess())) { toast.error('Media permission is required'); return null; }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1, videoMaxDuration: 180 });
     if (result.canceled || !result.assets?.length) return null;
     const a = result.assets[0];

@@ -28,6 +28,8 @@ import {
 } from '../utils/reelDurationPricing.js';
 import Razorpay from 'razorpay';
 import crypto from 'crypto';
+import { isRazorpayConfigured, isValidCheckoutSignature, PaymentVerificationError } from '../services/razorpayService.js';
+import { processPaidOrder, fulfillSimulatedOrder, sendPaymentResult, sendPaymentError } from '../services/paymentFulfillment.js';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -296,7 +298,7 @@ export const createReelDurationOrder = async (req, res) => {
 
 /**
  * POST /api/reels/duration-payment/verify
- * Verifies Razorpay signature; marks payment paid (does not publish Reel).
+ * Verifies the Razorpay payment; marks the duration payment paid (does not publish Reel).
  */
 export const verifyReelDurationPayment = async (req, res) => {
   try {
@@ -307,7 +309,7 @@ export const verifyReelDurationPayment = async (req, res) => {
       razorpay_signature,
     } = req.body;
 
-    const payment = paymentId
+    const payment = paymentId && mongoose.isValidObjectId(paymentId)
       ? await ReelDurationPayment.findById(paymentId)
       : await ReelDurationPayment.findOne({ razorpayOrderId: razorpay_order_id });
 
@@ -318,71 +320,50 @@ export const verifyReelDurationPayment = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not allowed' });
     }
 
-    if (payment.paymentStatus === 'paid' || payment.paymentStatus === 'used') {
-      return res.json({
-        success: true,
-        alreadyVerified: true,
-        paymentId: payment._id,
-        paymentStatus: payment.paymentStatus,
-        amount: payment.amount,
-        durationSec: payment.durationSec,
-      });
-    }
-
-    const isSimulated =
-      String(razorpay_order_id || payment.razorpayOrderId || '').startsWith('order_sim_') ||
-      !PaymentConfig.razorpayKeySecret;
-
-    if (!isSimulated) {
-      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-        return res.status(400).json({ success: false, message: 'Missing payment verification fields' });
-      }
-      const sign = `${razorpay_order_id}|${razorpay_payment_id}`;
-      const expected = crypto
-        .createHmac('sha256', PaymentConfig.razorpayKeySecret)
-        .update(sign)
-        .digest('hex');
-      if (expected !== razorpay_signature) {
-        payment.paymentStatus = 'failed';
-        await payment.save();
-        return res.status(400).json({
-          success: false,
-          message: 'Payment failed. Your Reel has not been published.',
-        });
-      }
-      payment.razorpayOrderId = razorpay_order_id;
-      payment.razorpayPaymentId = razorpay_payment_id;
-    } else {
-      payment.razorpayPaymentId =
-        razorpay_payment_id || `pay_sim_reel_${Date.now()}`;
-      if (razorpay_order_id) payment.razorpayOrderId = razorpay_order_id;
-    }
-
-    payment.paymentStatus = 'paid';
-    payment.paidAt = new Date();
-    await payment.save();
-
-    res.json({
-      success: true,
-      paymentId: payment._id,
-      paymentStatus: 'paid',
-      amount: payment.amount,
-      durationSec: payment.durationSec,
-      appliedTier: payment.appliedTiernapshot,
+    const describe = (p) => ({
+      paymentId: p._id,
+      paymentStatus: p.paymentStatus,
+      amount: p.amount,
+      durationSec: p.durationSec,
+      appliedTier: p.appliedTiernapshot,
     });
-  } catch (err) {
-    console.error('Verify reel duration payment error:', err);
-    // Duplicate razorpayPaymentId
-    if (err?.code === 11000) {
+
+    if (payment.paymentStatus === 'paid' || payment.paymentStatus === 'used') {
+      return res.json({ success: true, alreadyVerified: true, ...describe(payment) });
+    }
+
+    // Development only: no Razorpay keys, the order was simulated in createReelDurationOrder
+    if (!isRazorpayConfigured()) {
+      const data = await fulfillSimulatedOrder(
+        'reel_duration',
+        payment.razorpayOrderId,
+        razorpay_payment_id || `pay_sim_reel_${Date.now()}`
+      );
+      return res.json({ success: true, ...describe(data.record) });
+    }
+
+    if (!razorpay_order_id || razorpay_order_id !== payment.razorpayOrderId) {
+      return res.status(400).json({ success: false, message: 'Order mismatch for this payment.' });
+    }
+    if (!isValidCheckoutSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
       return res.status(400).json({
         success: false,
-        message: 'This payment was already recorded',
+        message: 'Payment failed. Your Reel has not been published.',
       });
     }
-    res.status(500).json({
-      success: false,
-      message: 'Payment verification failed. Your Reel has not been published.',
+
+    const result = await processPaidOrder({
+      orderId: razorpay_order_id,
+      paymentId: razorpay_payment_id,
+      source: 'verify',
+      authorize: (order, type) => {
+        if (type !== 'reel_duration') throw new PaymentVerificationError('This payment is not for a reel');
+      }
     });
+
+    return sendPaymentResult(res, result, (data) => describe(data.record));
+  } catch (err) {
+    return sendPaymentError(res, err, 'Payment verification failed. Your Reel has not been published.');
   }
 };
 

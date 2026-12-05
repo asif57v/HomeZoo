@@ -13,6 +13,29 @@ import { colors } from '../theme';
 export const openRazorpay = (options) =>
   new Promise((resolve, reject) => emit('razorpay:open', { options, resolve, reject }));
 
+// Android `intent://` URLs (what checkout.js emits for UPI apps) can't be opened by Linking directly.
+// Convert `intent://pay?...#Intent;scheme=upi;package=...;end` into `upi://pay?...`, falling back to
+// the intent's browser_fallback_url. Without this the UPI app never opens and checkout sits on "Processing".
+const openExternal = async (url) => {
+  const candidates = [];
+  if (url.startsWith('intent://')) {
+    const [body, fragment = ''] = url.slice('intent://'.length).split('#Intent;');
+    const params = Object.fromEntries(
+      fragment.replace(/;?end;?$/, '').split(';').filter(Boolean).map((p) => {
+        const i = p.indexOf('=');
+        return i === -1 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)];
+      })
+    );
+    if (params.scheme) candidates.push(`${params.scheme}://${body}`);
+    if (params['S.browser_fallback_url']) candidates.push(decodeURIComponent(params['S.browser_fallback_url']));
+  } else {
+    candidates.push(url);
+  }
+  for (const c of candidates) {
+    try { await Linking.openURL(c); return; } catch {}
+  }
+};
+
 const buildHtml = (options) => `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <style>body{margin:0;background:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;color:#475569}</style></head>
 <body><div id="msg">Opening secure payment…</div>
@@ -72,7 +95,7 @@ export default function RazorpayHost() {
           onShouldStartLoadWithRequest={(r) => {
             if (/^(https?:|about:|data:|blob:)/.test(r.url)) return true;
             // UPI / wallet app intents (GPay, PhonePe, Paytm...) open in the installed app
-            Linking.openURL(r.url).catch(() => {});
+            openExternal(r.url);
             return false;
           }}
         />

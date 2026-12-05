@@ -9,6 +9,7 @@ export const PaymentConfig = {
   // Razorpay Settings
   razorpayKeyId: process.env.RAZORPAY_KEY_ID,
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET,
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
   razorpayAccountNumber: process.env.RAZORPAY_ACCOUNT_NUMBER, // Required for Payouts
 
   // Payment methods

@@ -127,7 +127,13 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '100mb' }));
+app.use(express.json({
+  limit: '100mb',
+  // Razorpay signs the exact bytes it sends; keep them for webhook signature checks
+  verify: (req, res, buf) => {
+    if (req.originalUrl && req.originalUrl.startsWith('/api/payments/webhook')) req.rawBody = buf;
+  }
+}));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
 
 // Dynamic CORS middleware

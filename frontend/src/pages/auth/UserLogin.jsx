@@ -200,9 +200,9 @@ const UserLogin = () => {
                     >
                         <div className="flex flex-col items-start">
                             <span className="text-4xl font-black tracking-tighter text-[#111827] flex items-center gap-1">
-                                HOOM<span className="text-amber-600">ZO</span>
+                                HOOM<span className="text-[#005CA8]">ZO</span>
                             </span>
-                            <div className="h-1 w-8 bg-amber-600 rounded-full -mt-1 shadow-sm"></div>
+                            <div className="h-1 w-8 bg-[#005CA8] rounded-full -mt-1 shadow-sm"></div>
                         </div>
                     </motion.div>
                     <h1 className="text-2xl font-black text-gray-900 tracking-tight">Welcome Back</h1>

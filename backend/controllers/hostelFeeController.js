@@ -7,6 +7,8 @@ import Wallet from '../models/Wallet.js';
 import User from '../models/User.js';
 import mongoose from 'mongoose';
 import notificationService from '../services/notificationService.js';
+import { isRazorpayConfigured, isValidCheckoutSignature, PaymentVerificationError } from '../services/razorpayService.js';
+import { processPaidOrder, fulfillSimulatedOrder, sendPaymentResult, sendPaymentError } from '../services/paymentFulfillment.js';
 
 // Initialize Razorpay
 let razorpay;
@@ -56,7 +58,8 @@ export const createHostelFeeOrder = async (req, res) => {
             studentId,
             hostelName,
             feePeriod: feePeriod || 'Current Month',
-            paymentMethod: paymentMethod || 'Online'
+            paymentMethod: paymentMethod || 'Online',
+            type: 'hostel_fee'
           }
         };
         const rzpOrder = await razorpay.orders.create(options);
@@ -106,7 +109,7 @@ export const createHostelFeeOrder = async (req, res) => {
 /**
  * @desc    Verify Hostel Fee Payment & Finalize Receipt
  * @route   POST /api/hostel-fees/verify
- * @access  Public / Optional Auth
+ * @access  Private
  */
 export const verifyHostelFeePayment = async (req, res) => {
   try {
@@ -115,12 +118,11 @@ export const verifyHostelFeePayment = async (req, res) => {
       razorpay_payment_id,
       razorpay_signature,
       receiptNumber,
-      hostelFeeId,
-      isSimulated
+      hostelFeeId
     } = req.body;
 
     let feeRecord = null;
-    if (hostelFeeId) {
+    if (hostelFeeId && mongoose.isValidObjectId(hostelFeeId)) {
       feeRecord = await HostelFeePayment.findById(hostelFeeId);
     } else if (receiptNumber) {
       feeRecord = await HostelFeePayment.findOne({ receiptNumber });
@@ -129,135 +131,45 @@ export const verifyHostelFeePayment = async (req, res) => {
     if (!feeRecord) {
       return res.status(404).json({ success: false, message: 'Fee payment record not found' });
     }
-
-    if (feeRecord.paymentStatus === 'paid') {
-      return res.status(400).json({ success: false, message: 'This fee payment is already completed.' });
+    if (feeRecord.userId && req.user && String(feeRecord.userId) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, message: 'Not allowed' });
     }
 
-    // When Razorpay is configured, a real signed payment is mandatory (no simulated / unsigned payments)
-    if (PaymentConfig.razorpayKeySecret) {
-      if (isSimulated || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-        return res.status(400).json({ success: false, message: 'Payment not completed via gateway.' });
+    // Development only: no Razorpay keys, the order was simulated in createHostelFeeOrder
+    if (!isRazorpayConfigured()) {
+      if (feeRecord.paymentStatus === 'paid') {
+        return res.status(400).json({ success: false, message: 'This fee payment is already completed.' });
       }
-      if (razorpay_order_id !== feeRecord.razorpayOrderId) {
-        return res.status(400).json({ success: false, message: 'Order mismatch for this fee payment.' });
-      }
-      const sign = razorpay_order_id + '|' + razorpay_payment_id;
-      const expectedSign = crypto
-        .createHmac('sha256', PaymentConfig.razorpayKeySecret)
-        .update(sign.toString())
-        .digest('hex');
-
-      if (razorpay_signature !== expectedSign) {
-        feeRecord.paymentStatus = 'failed';
-        await feeRecord.save();
-        return res.status(400).json({ success: false, message: 'Invalid payment signature' });
-      }
+      const data = await fulfillSimulatedOrder('hostel_fee', feeRecord.razorpayOrderId, 'pay_sim_' + Date.now());
+      return res.json({
+        success: true,
+        message: 'Hostel fee payment verified and receipt generated successfully.',
+        receipt: data.receipt
+      });
     }
 
-    const payId = razorpay_payment_id || ('pay_sim_' + Date.now());
-
-    // Update Fee Payment Status
-    feeRecord.paymentStatus = 'paid';
-    feeRecord.razorpayPaymentId = payId;
-    feeRecord.paidAt = new Date();
-    await feeRecord.save();
-
-    // 1. Log Transaction in DB
-    try {
-      let userWallet = null;
-      if (feeRecord.userId) {
-        userWallet = await Wallet.getUnifiedWallet(feeRecord.userId);
-      }
-
-      if (userWallet) {
-        await Transaction.create({
-          walletId: userWallet._id,
-          partnerId: feeRecord.userId,
-          modelType: 'User',
-          type: 'debit',
-          category: 'booking_payment',
-          amount: feeRecord.amount,
-          balanceAfter: userWallet.balance,
-          description: `Paid Hostel Rent (${feeRecord.hostelName}) - Receipt #${feeRecord.receiptNumber}`,
-          reference: feeRecord.receiptNumber,
-          status: 'completed',
-          metadata: {
-            razorpayOrderId: razorpay_order_id || feeRecord.razorpayOrderId,
-            razorpayPaymentId: payId,
-            notes: `Student: ${feeRecord.studentName} (${feeRecord.studentId})`
-          }
-        });
-      }
-    } catch (txErr) {
-      console.error('Failed to create user transaction log:', txErr.message);
+    if (!razorpay_order_id || razorpay_order_id !== feeRecord.razorpayOrderId) {
+      return res.status(400).json({ success: false, message: 'Order mismatch for this fee payment.' });
+    }
+    if (!isValidCheckoutSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
+      return res.status(400).json({ success: false, message: 'Invalid payment signature' });
     }
 
-    // 2. Credit to Admin Account Wallet
-    try {
-      const AdminUser = mongoose.model('User');
-      const adminUser = await AdminUser.findOne({ role: { $in: ['admin', 'superadmin'] } }).sort({ createdAt: 1 });
-
-      if (adminUser) {
-        let adminWallet = await Wallet.findOne({ role: 'admin' });
-        if (!adminWallet) {
-          adminWallet = await Wallet.create({
-            partnerId: adminUser._id,
-            role: 'admin',
-            balance: 0
-          });
-        }
-        await adminWallet.credit(
-          feeRecord.amount,
-          `Hostel Rent Collection: ${feeRecord.studentName} (${feeRecord.hostelName}) - Receipt #${feeRecord.receiptNumber}`,
-          feeRecord.receiptNumber,
-          'booking_payment'
-        );
+    const result = await processPaidOrder({
+      orderId: razorpay_order_id,
+      paymentId: razorpay_payment_id,
+      source: 'verify',
+      authorize: (order, type) => {
+        if (type !== 'hostel_fee') throw new PaymentVerificationError('This payment is not for a hostel fee');
       }
-    } catch (adminErr) {
-      console.error('Failed to credit admin wallet for hostel fee:', adminErr.message);
-    }
+    });
 
-    // Send Notifications
-    if (feeRecord.userId) {
-      notificationService.sendToUser(feeRecord.userId, {
-        title: 'Hostel Fee Paid Successfully ✅',
-        body: `Receipt #${feeRecord.receiptNumber}: ₹${feeRecord.amount} paid for ${feeRecord.hostelName} (${feeRecord.feePeriod}).`
-      }, { type: 'hostel_fee_paid', feeId: feeRecord._id, url: '/' }, 'user').catch(e => console.error(e));
-    }
-
-    notificationService.sendToAdmins({
-      title: 'Hostel Rent Collected 🏢',
-      body: `${feeRecord.studentName} paid ₹${feeRecord.amount} for ${feeRecord.hostelName}.`
-    }, { type: 'admin_hostel_fee', feeId: feeRecord._id, url: '/admin/payments?type=hostel' }).catch(e => console.error(e));
-
-    res.json({
-      success: true,
+    return sendPaymentResult(res, result, (data) => ({
       message: 'Hostel fee payment verified and receipt generated successfully.',
-      receipt: {
-        receiptNumber: feeRecord.receiptNumber,
-        studentName: feeRecord.studentName,
-        studentId: feeRecord.studentId,
-        hostelName: feeRecord.hostelName,
-        feePeriod: feeRecord.feePeriod,
-        amount: feeRecord.amount,
-        paymentMethod: feeRecord.paymentMethod,
-        paymentId: payId,
-        paymentStatus: 'paid',
-        paidAt: feeRecord.paidAt,
-        transactionDate: new Date(feeRecord.paidAt).toLocaleString('en-IN', {
-          dateStyle: 'medium',
-          timeStyle: 'short'
-        })
-      }
-    });
+      receipt: data.receipt
+    }));
   } catch (error) {
-    console.error('Verify Hostel Fee Payment Error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to verify payment',
-      error: error.message
-    });
+    return sendPaymentError(res, error, 'Failed to verify payment');
   }
 };
 

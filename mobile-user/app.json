@@ -3,7 +3,7 @@
     "name": "Hoomzo",
     "slug": "hoomzo-user",
     "scheme": "hoomzo",
-    "version": "1.0.5",
+    "version": "1.0.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.hoomzo.user",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 6,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#0032C7",
         "foregroundImage": "./assets/android-icon-foreground.png"
@@ -23,13 +23,13 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
         "CAMERA",
-        "POST_NOTIFICATIONS",
-        "READ_MEDIA_IMAGES",
-        "READ_MEDIA_VIDEO"
+        "POST_NOTIFICATIONS"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
       ],
       "softwareKeyboardLayoutMode": "resize"
     },
