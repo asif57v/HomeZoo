@@ -171,20 +171,6 @@ const AdminLoginPage = () => {
                         Secured with 256-bit SSL encryption
                     </p>
                 </div>
-
-                {/* Demo Credentials */}
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.5 }}
-                    className="mt-6 bg-slate-800/30 border border-slate-700/50 rounded-xl p-4"
-                >
-                    <p className="text-xs text-slate-500 text-center mb-2">Demo Credentials</p>
-                    <div className="text-center text-slate-400 text-sm font-mono">
-                        <p>Email: <span className="text-white">admin@hoomzo.in</span></p>
-                        <p>Password: <span className="text-white">admin123</span></p>
-                    </div>
-                </motion.div>
             </motion.div>
         </div>
     );

@@ -183,13 +183,6 @@ const AdminLogin = () => {
                             )}
                         </button>
                     </form>
-
-                    {/* Demo Credentials */}
-                    <div className="mt-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
-                        <p className="text-xs text-blue-200 font-medium mb-2">Demo Credentials:</p>
-                        <p className="text-xs text-gray-300 font-mono">Email: hoomzoteam@gmail.com</p>
-                        <p className="text-xs text-gray-300 font-mono">Password: SumeeT@2020</p>
-                    </div>
                 </motion.div>
 
                 {/* Security Notice */}
