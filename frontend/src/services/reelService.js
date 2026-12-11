@@ -52,6 +52,8 @@ export const reelService = {
             try {
                 publicId = await uploadDirectToCloudinary(file, onProgress);
             } catch (directErr) {
+                // No subscription / reel limit reached: don't retry by uploading the whole file
+                if (directErr?.response?.data?.code === 'REEL_SUBSCRIPTION_REQUIRED') throw directErr;
                 console.warn('[Reel Upload] Direct Cloudinary upload failed, falling back to server upload...', directErr);
             }
             if (publicId) {
@@ -148,6 +150,10 @@ export const reelService = {
 
     getDurationSettings: () =>
         api.get('/reels/duration-settings').then((r) => r.data),
+
+    /** { reelQuota: { allowed, code, message, limit, used, remaining, unlimited, planName } } */
+    getUploadQuota: () =>
+        api.get('/reels/upload-quota').then((r) => r.data),
 
     quoteDuration: (duration) =>
         api.post('/reels/duration-quote', { duration }).then((r) => r.data),

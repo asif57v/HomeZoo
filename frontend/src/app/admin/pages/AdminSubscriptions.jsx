@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, X, Save, AlertCircle, CheckCircle, Package, Zap, MapPin } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Save, AlertCircle, CheckCircle, Package, Zap, MapPin, Video } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import subscriptionService from '../../../services/subscriptionService';
 
@@ -9,7 +9,14 @@ const PROPERTY_TYPES = [
     ['buy', 'Buy'], ['plot', 'Plot']
 ];
 
-const PlanModal = ({ plan, onClose, onSuccess }) => {
+const reelLimitLabel = (n) => {
+    const v = Number(n ?? 0);
+    if (v < 0) return 'Unlimited Reels';
+    if (v === 0) return 'No Reels';
+    return `${v} ${v === 1 ? 'Reel' : 'Reels'}`;
+};
+
+const PlanModal =({ plan, onClose, onSuccess }) => {
     const [formData, setFormData] = useState({
         name: '',
         maxProperties: 1,
@@ -24,7 +31,8 @@ const PlanModal = ({ plan, onClose, onSuccess }) => {
         badgePropertyTypes: [],
         bannerType: 'none',
         rankingWeight: 1,
-        pauseDaysAllowed: 0
+        pauseDaysAllowed: 0,
+        reelLimit: 0
     });
     const [loading, setLoading] = useState(false);
 
@@ -44,7 +52,8 @@ const PlanModal = ({ plan, onClose, onSuccess }) => {
                 badgePropertyTypes: plan.badgePropertyTypes || [],
                 bannerType: plan.bannerType || 'none',
                 rankingWeight: plan.rankingWeight || 1,
-                pauseDaysAllowed: plan.pauseDaysAllowed || 0
+                pauseDaysAllowed: plan.pauseDaysAllowed || 0,
+                reelLimit: plan.reelLimit ?? 0
             });
         }
     }, [plan]);
@@ -196,7 +205,31 @@ const PlanModal = ({ plan, onClose, onSuccess }) => {
                                     className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-black outline-none"
                                 />
                             </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Free Reels</label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    disabled={formData.reelLimit < 0}
+                                    value={formData.reelLimit < 0 ? '' : formData.reelLimit}
+                                    placeholder={formData.reelLimit < 0 ? 'Unlimited' : '0'}
+                                    onChange={(e) => setFormData({ ...formData, reelLimit: Math.max(0, Math.trunc(Number(e.target.value) || 0)) })}
+                                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-black outline-none disabled:bg-gray-100"
+                                />
+                                <label className="mt-1.5 flex items-center gap-2 text-xs text-gray-600">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.reelLimit < 0}
+                                        onChange={(e) => setFormData({ ...formData, reelLimit: e.target.checked ? -1 : 0 })}
+                                    />
+                                    Unlimited reels
+                                </label>
+                            </div>
                         </div>
+                        <p className="-mt-2 text-xs text-gray-500">
+                            Reels a partner can upload per subscription period. 0 = reel upload not included in this plan.
+                            Only users with an active plan can upload reels; the duration charge still applies.
+                        </p>
 
                         <div className="border rounded-lg p-4 space-y-3 bg-gray-50">
                             <div>
@@ -414,6 +447,10 @@ const AdminSubscriptions = () => {
                                                 <div className="flex items-center gap-1">
                                                     <Zap size={12} className="text-gray-400" />
                                                     <span>{plan.leadCap > 0 ? `${plan.leadCap} Leads` : 'Unlimited Leads'}</span>
+                                                </div>
+                                                <div className="flex items-center gap-1">
+                                                    <Video size={12} className="text-gray-400" />
+                                                    <span>{reelLimitLabel(plan.reelLimit)}</span>
                                                 </div>
                                                 {plan.bannerType !== 'none' && (
                                                     <div className="flex items-center gap-1 text-indigo-600">

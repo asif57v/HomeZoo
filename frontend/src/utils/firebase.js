@@ -86,7 +86,11 @@ export const requestNotificationPermission = async () => {
 
       let swRegistration = null;
       if ('serviceWorker' in navigator) {
-        swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+        // public/ files can't read import.meta.env, so hand the config to the SW via its URL
+        const swParams = new URLSearchParams(
+          Object.entries(firebaseConfig).filter(([, v]) => v)
+        ).toString();
+        swRegistration = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${swParams}`);
         console.log('[FCM] Service worker registered with scope:', swRegistration.scope);
       }
 

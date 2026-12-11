@@ -44,7 +44,11 @@ export const reelService = {
     let publicId = null;
     try {
       publicId = await uploadDirectToCloudinary(file, onProgress);
-    } catch (e) { /* fall back to server upload */ }
+    } catch (e) {
+      // No subscription / reel limit reached: don't retry by uploading the whole file
+      if (e?.response?.data?.code === 'REEL_SUBSCRIPTION_REQUIRED') throw e;
+      /* otherwise fall back to server upload */
+    }
     if (publicId) {
       return api.post('/reels/upload', {
         videoPublicId: publicId,
@@ -61,6 +65,8 @@ export const reelService = {
   },
 
   getDurationSettings: () => api.get('/reels/duration-settings').then((r) => r.data),
+  /** { reelQuota: { allowed, code, message, limit, used, remaining, unlimited, planName } } */
+  getUploadQuota: () => api.get('/reels/upload-quota').then((r) => r.data),
   quoteDuration: (duration) => api.post('/reels/duration-quote', { duration }).then((r) => r.data),
   createDurationPaymentOrder: (duration) => api.post('/reels/duration-payment/create-order', { duration }).then((r) => r.data),
   verifyDurationPayment: (payload) => api.post('/reels/duration-payment/verify', payload).then((r) => r.data),

@@ -3,7 +3,7 @@
     "name": "Hoomzo",
     "slug": "hoomzo-user",
     "scheme": "hoomzo",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.hoomzo.user",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 8,
+      "versionCode": 9,
       "adaptiveIcon": {
         "backgroundColor": "#0032C7",
         "foregroundImage": "./assets/android-icon-foreground.png"

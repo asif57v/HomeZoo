@@ -50,7 +50,7 @@ export const createPlan = async (req, res) => {
             name, maxProperties, price, durationDays, description,
             commissionPercentage, tier, leadCap, hasVerifiedTag,
             hasPremiumTag, badgePropertyTypes,
-            bannerType, rankingWeight, pauseDaysAllowed
+            bannerType, rankingWeight, pauseDaysAllowed, reelLimit
         } = req.body;
 
         const plan = await SubscriptionPlan.create({
@@ -67,7 +67,8 @@ export const createPlan = async (req, res) => {
             badgePropertyTypes: Array.isArray(badgePropertyTypes) ? badgePropertyTypes : [],
             bannerType: bannerType || 'none',
             rankingWeight: rankingWeight || 1,
-            pauseDaysAllowed: pauseDaysAllowed || 0
+            pauseDaysAllowed: pauseDaysAllowed || 0,
+            reelLimit: Number.isFinite(Number(reelLimit)) ? Math.max(-1, Math.trunc(Number(reelLimit))) : 0
         });
 
         res.status(201).json({ success: true, plan });

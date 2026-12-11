@@ -5,7 +5,7 @@ import {
     CheckCircle, ShieldCheck, Package, Clock,
     Crown, Zap, Star, Layout, MapPin, AlertCircle, Check,
     CalendarDays, Home, Users, TrendingUp, Sparkles, Award, ArrowRight,
-    Flame, PauseCircle, Info, BadgeCheck, Sparkle, ChevronRight
+    Flame, PauseCircle, Info, BadgeCheck, Sparkle, ChevronRight, Video
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import subscriptionService from '../../../services/subscriptionService';
@@ -544,7 +544,7 @@ const PartnerSubscriptions = () => {
                             </div>
 
                             {/* Usage Statistics */}
-                            <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6 bg-white">
+                            <div className="p-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 bg-white">
                                 <UsageRow
                                     icon={Home}
                                     label="Properties Listed"
@@ -560,6 +560,15 @@ const PartnerSubscriptions = () => {
                                     cap={currentSub.planId.leadCap}
                                     percent={usagePercent(currentSub.leadsUsedThisMonth, currentSub.planId.leadCap)}
                                     accentColor={activePlanTheme?.weightBarFilled || 'bg-slate-900'}
+                                />
+                                <UsageRow
+                                    icon={Video}
+                                    label="Reels Uploaded"
+                                    used={currentSub.reelsUploaded || 0}
+                                    cap={currentSub.planId.reelLimit ?? 0}
+                                    percent={usagePercent(currentSub.reelsUploaded || 0, currentSub.planId.reelLimit ?? 0)}
+                                    accentColor={activePlanTheme?.weightBarFilled || 'bg-slate-900'}
+                                    finiteOnly={(currentSub.planId.reelLimit ?? 0) >= 0}
                                 />
                                 <div className="flex flex-col justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200">
                                     <div className="flex items-center justify-between">
@@ -615,6 +624,7 @@ const PartnerSubscriptions = () => {
                                 const features = [
                                     { key: 'props', text: <>Up to <b className="font-black text-white">{plan.maxProperties} properties</b> listed</> },
                                     { key: 'leads', text: <><b className="font-black text-white">{plan.leadCap > 0 ? `${plan.leadCap} Leads` : 'Unlimited leads'}</b> / month</>, tag: plan.leadCap === 0 ? 'Unlimited' : null },
+                                    (plan.reelLimit ?? 0) !== 0 && { key: 'reels', text: plan.reelLimit < 0 ? <><b className="font-black text-white">Unlimited reels</b> upload</> : <><b className="font-black text-white">{plan.reelLimit} {plan.reelLimit === 1 ? 'Reel' : 'Reels'}</b> upload free</>, tag: plan.reelLimit < 0 ? 'Unlimited' : null },
                                     { key: 'rank', text: <>Ranking boost (<b className="font-black text-white">Level {theme.weight}</b> Priority)</> },
                                     plan.hasVerifiedTag && { key: 'ver', text: 'Verified badge & trust seal', tag: 'Verified' },
                                     plan.bannerType && plan.bannerType !== 'none' && { key: 'ban', text: <span className="capitalize">{plan.bannerType} banner presence</span>, tag: 'Banner' },

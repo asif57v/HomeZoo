@@ -68,6 +68,13 @@ const subscriptionPlanSchema = new mongoose.Schema({
     pauseDaysAllowed: {
         type: Number,
         default: 0
+    },
+    // Reels a subscriber may upload during one subscription period.
+    // 0 = reels not included in this plan, -1 = unlimited.
+    reelLimit: {
+        type: Number,
+        default: 0,
+        min: -1
     }
 }, { timestamps: true });
 

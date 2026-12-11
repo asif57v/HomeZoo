@@ -91,6 +91,7 @@ const partnerSchema = new mongoose.Schema({
     propertiesAdded: { type: Number, default: 0 },
     transactionId: { type: String },
     leadsUsedThisMonth: { type: Number, default: 0 },
+    reelsUploaded: { type: Number, default: 0 }, // reels posted under the current subscription
     isPaused: { type: Boolean, default: false },
     pauseStartDate: { type: Date }
   },

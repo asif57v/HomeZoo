@@ -26,6 +26,7 @@ import {
   publicReelDurationSettings,
   resolveUploaderType,
 } from '../utils/reelDurationPricing.js';
+import { getReelQuota, recordReelUpload } from '../utils/reelQuota.js';
 import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import { isRazorpayConfigured, isValidCheckoutSignature, PaymentVerificationError } from '../services/razorpayService.js';
@@ -165,6 +166,32 @@ function sanitizeCaption(input) {
     .slice(0, MAX_CAPTION_LENGTH);
 }
 
+/** 403 with the subscription reel-quota details, so the client can send the user to the plans page. */
+function sendQuotaBlocked(res, reelQuota) {
+  return res.status(403).json({
+    success: false,
+    code: 'REEL_SUBSCRIPTION_REQUIRED',
+    message: reelQuota.message,
+    reelQuota,
+  });
+}
+
+/** Public part of the quota (no internal ids). */
+const publicQuota = ({ partnerId, ...q }) => q;
+
+/**
+ * GET /api/reels/upload-quota
+ * How many reels the logged-in user may still upload under their subscription plan.
+ */
+export const getReelUploadQuota = async (req, res) => {
+  try {
+    res.json({ success: true, reelQuota: publicQuota(await getReelQuota(req.user)) });
+  } catch (err) {
+    console.error('Get reel upload quota error:', err);
+    res.status(500).json({ success: false, message: 'Failed to check reel upload limit' });
+  }
+};
+
 /**
  * GET /api/reels/duration-settings
  * Returns the logged-in uploader's role config (user vs vendor). Guests get user config.
@@ -177,6 +204,7 @@ export const getReelDurationSettings = async (req, res) => {
       success: true,
       uploaderType,
       settings: publicReelDurationSettings(settings, uploaderType),
+      reelQuota: req.user ? publicQuota(await getReelQuota(req.user)) : null,
     });
   } catch (err) {
     console.error('Get reel duration settings error:', err);
@@ -218,6 +246,10 @@ export const quoteReelDuration = async (req, res) => {
  */
 export const createReelDurationOrder = async (req, res) => {
   try {
+    // Never take a duration payment for a reel the user is not allowed to post
+    const reelQuota = await getReelQuota(req.user);
+    if (!reelQuota.allowed) return sendQuotaBlocked(res, reelQuota);
+
     const duration = Math.ceil(Number(req.body.duration) || 0);
     const settings = await PlatformSettings.getSettings();
     const uploaderType = resolveUploaderType(req.user);
@@ -373,8 +405,10 @@ const directUploadFolder = (userId) => `rukkoin/reels/${userId}`;
  * GET /api/reels/upload-signature
  * Signed params for uploading a reel video straight from the device to Cloudinary.
  */
-export const getReelUploadSignature = (req, res) => {
+export const getReelUploadSignature = async (req, res) => {
   try {
+    const reelQuota = await getReelQuota(req.user);
+    if (!reelQuota.allowed) return sendQuotaBlocked(res, reelQuota);
     res.json({ success: true, ...getDirectVideoUploadSignature(directUploadFolder(req.user._id)) });
   } catch (err) {
     console.error('Reel upload signature error:', err);
@@ -391,6 +425,17 @@ export const uploadReel = async (req, res) => {
   let uploadedPublicId = null;
   try {
     const directPublicId = req.body.videoPublicId ? String(req.body.videoPublicId) : null;
+
+    // Reel uploads come with the subscription plan (plan.reelLimit per subscription period)
+    const reelQuota = await getReelQuota(req.user);
+    if (!reelQuota.allowed) {
+      if (req.file?.path && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      if (directPublicId && directPublicId.startsWith(`${directUploadFolder(req.user._id)}/`)) {
+        deleteVideoFromCloudinary(directPublicId).catch(() => {});
+      }
+      return sendQuotaBlocked(res, reelQuota);
+    }
+
     if (directPublicId) {
       // Direct-to-Cloudinary flow: must be inside this user's own folder
       if (!directPublicId.startsWith(`${directUploadFolder(req.user._id)}/`)) {
@@ -588,6 +633,11 @@ export const uploadReel = async (req, res) => {
 
     if (typeof req._reelUploadIncrement === 'function') {
       req._reelUploadIncrement();
+    }
+    try {
+      await recordReelUpload(reelQuota);
+    } catch (countErr) {
+      console.error('Failed to count reel against subscription:', countErr.message);
     }
 
     const populated = await Reel.findById(reel._id)

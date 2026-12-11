@@ -5,15 +5,8 @@
 importScripts('https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging-compat.js');
 
-// Initialize Firebase
-firebase.initializeApp({
-  apiKey: "AIzaSyDFlmCX8BeuFCDYd2UIC1YFsyvRoHiq6lU",
-  authDomain: "hoomzo.firebaseapp.com",
-  projectId: "hoomzo",
-  storageBucket: "hoomzo.firebasestorage.app",
-  messagingSenderId: "920205538773",
-  appId: "1:920205538773:web:e94b0f7d94b1e687f4f95c"
-});
+// Initialize Firebase — config comes from the registration URL (built from VITE_FIREBASE_* in .env)
+firebase.initializeApp(Object.fromEntries(new URL(self.location.href).searchParams));
 
 // Retrieve an instance of Firebase Messaging
 const messaging = firebase.messaging();

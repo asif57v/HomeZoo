@@ -65,6 +65,8 @@ export default function ReelsPage() {
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [paidPaymentId, setPaidPaymentId] = useState(null);
   const [paidMeta, setPaidMeta] = useState(null);
+  // Reel uploads come with the subscription plan (admin sets how many per plan)
+  const [reelQuota, setReelQuota] = useState(null);
 
   const feedRef = useRef([]);
   const viewReported = useRef(new Set());
@@ -164,7 +166,22 @@ export default function ReelsPage() {
       setQuote(q); return q;
     } finally { setQuoteLoading(false); }
   };
+  const loadReelQuota = async () => {
+    try { const r = await reelService.getUploadQuota(); setReelQuota(r.reelQuota || null); return r.reelQuota || null; }
+    catch { return null; } // server still enforces the limit on upload
+  };
+  const showQuotaBlock = (q) => {
+    const upgrade = q?.code === 'LIMIT_REACHED' || q?.code === 'NOT_IN_PLAN';
+    Alert.alert(
+      q?.code === 'LIMIT_REACHED' ? 'Reel limit reached' : 'Subscription required',
+      q?.message || 'Reel upload is available only with a subscription plan.',
+      [{ text: 'Not now', style: 'cancel' }, { text: upgrade ? 'Upgrade Plan' : 'View Plans', onPress: () => router.push('/hotel/subscriptions') }]
+    );
+  };
   const chooseVideo = async () => {
+    // Only fetch fresh when not already in the sheet ("Change video" keeps the checked quota)
+    const q = uploadOpen && reelQuota ? reelQuota : await loadReelQuota();
+    if (q && !q.allowed) { setUploadOpen(false); resetUpload(); showQuotaBlock(q); return; }
     const f = await pickVideo();
     if (!f) return;
     if (f.size && f.size > MAX_SIZE_MB * 1024 * 1024) { toast.error(`Video must be under ${MAX_SIZE_MB}MB`); return; }
@@ -201,8 +218,12 @@ export default function ReelsPage() {
       const res = await reelService.uploadReel(file, caption.trim(), category, { propertyId: propertyId || undefined, hashtags: hashtags ? hashtags.split(',').map((h) => h.trim()) : [], ...meta }, (e) => { if (e.total) setProgress(Math.min(99, Math.round((e.loaded * 100) / e.total))); });
       const nr = { ...res.reel, likedByMe: false, savedByMe: false };
       setFeed((p) => [nr, ...p]); setMyReels((p) => [nr, ...p]);
-      setUploadOpen(false); resetUpload(); toast.success('Reel uploaded successfully!'); setTab('my');
+      setUploadOpen(false); resetUpload(); toast.success('Reel uploaded successfully!'); setTab('my'); loadReelQuota();
     } catch (err) {
+      if (err?.response?.data?.code === 'REEL_SUBSCRIPTION_REQUIRED') {
+        const q = err.response.data.reelQuota || { message: err.response.data.message };
+        setReelQuota(q); setUploadOpen(false); resetUpload(); showQuotaBlock(q); return;
+      }
       if (err?.response?.status === 402 && err.response?.data?.quote) { setQuote(err.response.data.quote); toast.error(err.response.data.message || 'Payment required to unlock this reel duration'); return; }
       const msg = err?.response?.data?.message || errMsg(err, 'Upload failed');
       if (String(msg).toLowerCase().includes('cancel')) toast.error('Payment cancelled. Your Reel has not been published.');
@@ -340,6 +361,7 @@ export default function ReelsPage() {
           {file ? <Text numberOfLines={1} style={{ fontSize: 14, color: colors.gray600 }}>Video: <Text style={{ fontSize: 14, fontWeight: '500', color: colors.gray600 }}>{file.name}</Text></Text> : null}
           <TouchableOpacity onPress={chooseVideo} style={{ alignSelf: 'flex-start' }}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.emerald600 }}>Change video</Text></TouchableOpacity>
           <Text style={{ fontSize: 12, color: colors.gray500 }}>Max {durationSettings?.maxDuration ? `${durationSettings.maxDuration}s` : '—'}. Free up to {durationSettings?.freeDuration != null ? `${durationSettings.freeDuration}s` : '—'}. Max {MAX_SIZE_MB}MB.</Text>
+          {reelQuota?.planName ? <Text style={{ fontSize: 12, fontWeight: '600', color: colors.emerald600 }}>{reelQuota.unlimited ? `${reelQuota.planName} plan: unlimited reels` : `${reelQuota.planName} plan: ${reelQuota.remaining} of ${reelQuota.limit} reels left`}</Text> : null}
           <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.gray200, backgroundColor: colors.gray50, padding: 14 }}>
             {quoteLoading ? <Text style={{ fontSize: 14, color: colors.gray500 }}>Calculating duration charge...</Text>
             : quote ? (<>

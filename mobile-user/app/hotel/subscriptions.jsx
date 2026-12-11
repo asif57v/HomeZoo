@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { CheckCircle, ShieldCheck, Package, Crown, Zap, Star, AlertCircle, Check, CalendarDays, Home, Users, TrendingUp, Sparkles, ArrowRight, ChevronRight } from 'lucide-react-native';
+import { CheckCircle, ShieldCheck, Package, Crown, Zap, Star, AlertCircle, Check, CalendarDays, Home, Users, TrendingUp, Sparkles, ArrowRight, ChevronRight, Video } from 'lucide-react-native';
 import { Text } from '../../src/components/ui';
 import { PartnerHeader } from '../../src/components/partner/PartnerKit';
 import subscriptionService from '../../src/services/subscriptionService';
@@ -180,6 +180,7 @@ export default function PartnerSubscriptions() {
                 {currentSub.planId.description ? <Text style={{ fontSize: 12, color: colors.gray500 }}>{currentSub.planId.description}</Text> : null}
                 <Usage Icon={Home} label="Properties Listed" used={currentSub.propertiesAdded} cap={currentSub.planId.maxProperties} color={activeTheme.filled} />
                 <Usage Icon={Users} label="Monthly Buyer Leads" used={currentSub.leadsUsedThisMonth} cap={currentSub.planId.leadCap} color={activeTheme.filled} />
+                <Usage Icon={Video} label="Reels Uploaded" used={currentSub.reelsUploaded || 0} cap={currentSub.planId.reelLimit ?? 0} finiteOnly={(currentSub.planId.reelLimit ?? 0) >= 0} color={activeTheme.filled} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.gray50, borderRadius: 12, padding: 12 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><CalendarDays size={15} color={colors.gray500} /><Text style={{ fontSize: 12, color: colors.gray600 }}>Plan Renewal Date</Text></View><Text style={{ fontWeight: '800', color: colors.gray900, fontSize: 13 }}>{fmtDate(currentSub.expiryDate)}</Text></View>
                 <Text style={{ fontSize: 11, color: colors.gray400 }}>Upgrade anytime to boost your listing weight</Text>
               </View>
@@ -224,6 +225,7 @@ export default function PartnerSubscriptions() {
                       <View style={{ gap: 7, paddingHorizontal: 2 }}>
                         <LuxFeature lx={lx}>Up to <B>{plan.maxProperties} properties</B> listed</LuxFeature>
                         <LuxFeature lx={lx} tag={plan.leadCap === 0 ? 'Unlimited' : null}><B>{plan.leadCap > 0 ? `${plan.leadCap} Leads` : 'Unlimited leads'}</B> / month</LuxFeature>
+                        {(plan.reelLimit ?? 0) !== 0 ? <LuxFeature lx={lx} tag={plan.reelLimit < 0 ? 'Unlimited' : null}>{plan.reelLimit < 0 ? <><B>Unlimited reels</B> upload</> : <><B>{plan.reelLimit} {plan.reelLimit === 1 ? 'Reel' : 'Reels'}</B> upload free</>}</LuxFeature> : null}
                         <LuxFeature lx={lx}>Ranking boost (<B>Level {th.weight}</B> Priority)</LuxFeature>
                         {plan.hasVerifiedTag ? <LuxFeature lx={lx} tag="Verified">Verified badge & trust seal</LuxFeature> : null}
                         {plan.bannerType && plan.bannerType !== 'none' ? <LuxFeature lx={lx} tag="Banner">{plan.bannerType} banner presence</LuxFeature> : null}

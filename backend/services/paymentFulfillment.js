@@ -165,6 +165,7 @@ const subscriptionHandler = {
       propertiesAdded: 0, // fresh count for each new subscription
       transactionId: payment.id,
       leadsUsedThisMonth: 0,
+      reelsUploaded: 0, // fresh reel allowance for each new subscription
       isPaused: false
     };
     await partner.save();

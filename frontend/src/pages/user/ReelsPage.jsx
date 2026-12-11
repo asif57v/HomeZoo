@@ -18,6 +18,7 @@ import {
   Play,
   ExternalLink,
   Sparkles,
+  Crown,
 } from 'lucide-react';
 import ReelCard from '../../components/reels/ReelCard';
 import ReelCommentsSheet from '../../components/reels/ReelCommentsSheet';
@@ -72,6 +73,9 @@ export default function ReelsPage() {
   const [selectedPropertyId, setSelectedPropertyId] = useState('');
   const [userProperties, setUserProperties] = useState([]);
   const [durationSettings, setDurationSettings] = useState(null);
+  // Reel uploads come with the subscription plan (admin sets how many per plan)
+  const [reelQuota, setReelQuota] = useState(null);
+  const [quotaBlock, setQuotaBlock] = useState(null);
   const [videoDurationSec, setVideoDurationSec] = useState(null);
   const [durationQuote, setDurationQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -563,6 +567,21 @@ export default function ReelsPage() {
       .catch(() => {});
   }, []);
 
+  const loadReelQuota = useCallback(async () => {
+    if (!isLoggedIn()) return null;
+    try {
+      const res = await reelService.getUploadQuota();
+      setReelQuota(res.reelQuota || null);
+      return res.reelQuota || null;
+    } catch {
+      return null; // server still enforces the limit on upload
+    }
+  }, []);
+
+  useEffect(() => {
+    loadReelQuota();
+  }, [loadReelQuota]);
+
   const payForDurationIfNeeded = async (quote) => {
     if (!quote?.requiresPayment || !(quote.charge > 0)) {
       return { durationPaymentId: null };
@@ -681,8 +700,17 @@ export default function ReelsPage() {
       resetUploadForm();
       toast.success('Reel uploaded successfully!');
       setActiveTab('my');
+      loadReelQuota();
     } catch (err) {
       console.error('Reel upload error:', err);
+      if (err.response?.data?.code === 'REEL_SUBSCRIPTION_REQUIRED') {
+        const q = err.response.data.reelQuota || { message: err.response.data.message };
+        setReelQuota(q);
+        setUploadOpen(false);
+        resetUploadForm();
+        setQuotaBlock(q);
+        return;
+      }
       if (err.response?.status === 402 && err.response?.data?.quote) {
         setDurationQuote(err.response.data.quote);
         setVideoDurationSec(err.response.data.quote.duration);
@@ -707,8 +735,13 @@ export default function ReelsPage() {
     }
   };
 
-  const handleUploadClick = () => {
+  const handleUploadClick = async () => {
     if (!requireLogin(navigate, 'Please login to post a reel')) return;
+    const quota = reelQuota || (await loadReelQuota());
+    if (quota && !quota.allowed) {
+      setQuotaBlock(quota);
+      return;
+    }
     if (isFlutterApp()) {
       pickVideo(
         async (file) => {
@@ -1159,6 +1192,47 @@ export default function ReelsPage() {
         onCommentDeleted={(reelId) => handleCommentAdded(reelId, -1)}
       />
 
+      {/* Reel upload needs a subscription plan */}
+      {quotaBlock && (
+        <div className="fixed inset-0 bg-black/80 z-[130] flex items-end md:items-center md:justify-center">
+          <div className="bg-white w-full rounded-t-2xl md:rounded-2xl md:max-w-sm p-6 pb-24 md:pb-6 safe-area-bottom">
+            <div className="flex justify-between items-start mb-3">
+              <span className="w-11 h-11 rounded-full bg-amber-100 flex items-center justify-center">
+                <Crown size={22} className="text-amber-600" />
+              </span>
+              <button type="button" onClick={() => setQuotaBlock(null)} className="p-2 rounded-full hover:bg-gray-100">
+                <X size={20} />
+              </button>
+            </div>
+            <h3 className="font-bold text-lg text-gray-900">
+              {quotaBlock.code === 'LIMIT_REACHED' ? 'Reel limit reached' : 'Subscription required'}
+            </h3>
+            <p className="text-sm text-gray-600 mt-1.5">
+              {quotaBlock.message || 'Reel upload is available only with a subscription plan.'}
+            </p>
+            <div className="flex gap-3 mt-5">
+              <button
+                type="button"
+                onClick={() => setQuotaBlock(null)}
+                className="flex-1 py-3 rounded-xl border border-gray-200 font-semibold text-gray-700"
+              >
+                Not now
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuotaBlock(null);
+                  navigate('/hotel/subscriptions');
+                }}
+                className="flex-[2] py-3 rounded-xl bg-emerald-600 text-white font-semibold"
+              >
+                {quotaBlock.code === 'LIMIT_REACHED' || quotaBlock.code === 'NOT_IN_PLAN' ? 'Upgrade Plan' : 'View Plans'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Upload Modal */}
       {uploadOpen && (
         <div className="fixed inset-0 bg-black/80 z-[120] flex items-end md:items-center md:justify-center overflow-y-auto">
@@ -1190,6 +1264,13 @@ export default function ReelsPage() {
               Free up to {durationSettings?.freeDuration != null ? `${durationSettings.freeDuration}s` : '—'}.
               Max {MAX_SIZE_MB}MB.
             </p>
+            {reelQuota?.planName && (
+              <p className="text-xs font-medium text-emerald-700 mb-3">
+                {reelQuota.unlimited
+                  ? `${reelQuota.planName} plan: unlimited reels`
+                  : `${reelQuota.planName} plan: ${reelQuota.remaining} of ${reelQuota.limit} reels left`}
+              </p>
+            )}
 
             {/* Duration / pricing summary (recalculated when video changes) */}
             <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-3.5 text-sm">

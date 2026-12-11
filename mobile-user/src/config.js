@@ -1,13 +1,18 @@
 import Constants from 'expo-constants';
 
-// Production backend (same one the web app uses: frontend/.env VITE_API_URL history -> https://hoomzo.com/api)
+// Values come from mobile-user/.env (see .env.example). Expo inlines EXPO_PUBLIC_* at build time,
+// so they must be read as literal `process.env.EXPO_PUBLIC_...` (no destructuring / dynamic keys).
+
+// Backend URL is not a secret, so it keeps a safe production fallback.
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl || 'https://hoomzo.com/api';
 
 export const SOCKET_URL = API_BASE_URL.replace(/\/api\/?$/, '');
 
-// Public/client-side keys only (copied from frontend/.env). No secrets.
-export const RAZORPAY_KEY_ID = process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_8sYbzHWidwe5Zw';
-export const GOOGLE_MAP_API_KEY =
-  process.env.EXPO_PUBLIC_GOOGLE_MAP_API_KEY || 'AIzaSyCV6QreLE4QR76xie0BI3B9y2wY4awcPP8';
+// Google Maps (Geocoding) key: only from .env, never hardcoded.
+export const GOOGLE_MAP_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAP_API_KEY || '';
+if (__DEV__ && !GOOGLE_MAP_API_KEY) {
+  console.warn('[config] EXPO_PUBLIC_GOOGLE_MAP_API_KEY is missing in mobile-user/.env: address search and location names will not work.');
+}
+
 export const REQUEST_TIMEOUT = 30000;

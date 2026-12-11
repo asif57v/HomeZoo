@@ -25,6 +25,7 @@ import {
   quoteReelDuration,
   createReelDurationOrder,
   verifyReelDurationPayment,
+  getReelUploadQuota,
 } from '../controllers/reelController.js';
 import { uploadReelVideo } from '../utils/multer.js';
 
@@ -59,6 +60,7 @@ const uploadReelMiddleware = (req, res, next) => {
 };
 
 router.get('/duration-settings', optionalProtect, getReelDurationSettings);
+router.get('/upload-quota', protect, getReelUploadQuota);
 router.post('/duration-quote', optionalProtect, quoteReelDuration);
 router.post('/duration-payment/create-order', protect, requireRazorpayEnabled, createReelDurationOrder);
 router.post('/duration-payment/verify', protect, verifyReelDurationPayment);
