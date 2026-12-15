@@ -6,6 +6,8 @@ import PlatformSettings from '../models/PlatformSettings.js';
 import { validateReelDurationTiers, validateRolePricingPayload } from '../utils/reelDurationPricing.js';
 import ReelDurationPayment from '../models/ReelDurationPayment.js';
 import Property from '../models/Property.js';
+import PropertyCategory from '../models/PropertyCategory.js';
+import mongoose from 'mongoose';
 import RoomType from '../models/RoomType.js';
 import Booking from '../models/Booking.js';
 import PropertyDocument from '../models/PropertyDocument.js';
@@ -330,7 +332,34 @@ export const getAllHotels = async (req, res) => {
     }
 
     if (type) {
-      query.propertyType = String(type).toLowerCase();
+      const typeStr = String(type).trim();
+      const validTypes = Property.schema.path('propertyType').enumValues || [];
+      let typeCondition;
+
+      if (mongoose.Types.ObjectId.isValid(typeStr) && /^[a-f\d]{24}$/i.test(typeStr)) {
+        // Dynamic category selected (dropdown sends the category _id)
+        const cat = await PropertyCategory.findById(typeStr).select('name slug displayName').lean();
+        const or = [{ dynamicCategory: typeStr }];
+        if (cat) {
+          const candidates = [cat.slug, cat.name, cat.displayName]
+            .filter(Boolean)
+            .map(v => String(v).toLowerCase().trim());
+          // e.g. "pg-co-living" / "PG/Co-Living" -> "pg"
+          candidates.forEach(c => candidates.push(c.split(/[^a-z]/)[0]));
+          const matched = [...new Set(candidates)].filter(c => validTypes.includes(c));
+          if (matched.length) or.push({ propertyType: { $in: matched } });
+        }
+        typeCondition = { $or: or };
+      } else {
+        typeCondition = { propertyType: typeStr.toLowerCase() };
+      }
+
+      if (query.$or) {
+        query.$and = [{ $or: query.$or }, typeCondition];
+        delete query.$or;
+      } else {
+        Object.assign(query, typeCondition);
+      }
     }
 
     const total = await Property.countDocuments(query);
