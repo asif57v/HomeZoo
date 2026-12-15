@@ -26,6 +26,7 @@ import {
   createReelDurationOrder,
   verifyReelDurationPayment,
   getReelUploadQuota,
+  getReelCities,
 } from '../controllers/reelController.js';
 import { uploadReelVideo } from '../utils/multer.js';
 
@@ -82,6 +83,7 @@ router.post(
 );
 
 router.get('/feed', optionalProtect, getFeed);
+router.get('/cities', getReelCities);
 router.get('/my', protect, getMyReels);
 router.get('/most-viewed', optionalProtect, getMostViewed);
 router.get('/saved', protect, getSavedReels);

@@ -193,7 +193,7 @@ export default function PartnerSubscriptions() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: GAP }}>
               {plans.map((plan) => {
                 const th = themeFor(plan); const lx = luxFor(th); const isCurrent = currentSub?.planId?._id === plan._id && active; const isMax = th.weight >= 5 || plan.tier === 'diamond'; const isSilver = th.weight === 1;
-                const perMonth = plan.durationDays > 30 ? `≈ ₹${Math.round((plan.price / plan.durationDays) * 30).toLocaleString('en-IN')} / month` : isSilver ? 'Affordable entry for local listing' : '30-day listing & inquiries';
+                const perMonth = plan.durationDays > 30 ? `≈ ₹${Math.round((plan.price / plan.durationDays) * 30).toLocaleString('en-IN')} / month` : isSilver ? 'Affordable entry for local listing' : `${plan.durationDays}-day listing & inquiries`;
                 return (
                   <View key={plan._id} style={{ width: cardW, borderRadius: 28, borderWidth: isCurrent ? 2.5 : 1.5, borderColor: lx.line, overflow: 'hidden', backgroundColor: lx.bg[2], shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
                     <LinearGradient colors={lx.bg} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={{ flex: 1, paddingHorizontal: isTablet ? 20 : 16, paddingTop: 14, paddingBottom: 12, gap: 12 }}>
@@ -223,9 +223,9 @@ export default function PartnerSubscriptions() {
 
                       {/* Features */}
                       <View style={{ gap: 7, paddingHorizontal: 2 }}>
-                        <LuxFeature lx={lx}>Up to <B>{plan.maxProperties} properties</B> listed</LuxFeature>
+                        <LuxFeature lx={lx}>Up to <B>{plan.maxProperties} {plan.maxProperties === 1 ? 'property' : 'properties'}</B> listed</LuxFeature>
                         <LuxFeature lx={lx} tag={plan.leadCap === 0 ? 'Unlimited' : null}><B>{plan.leadCap > 0 ? `${plan.leadCap} Leads` : 'Unlimited leads'}</B> / month</LuxFeature>
-                        {(plan.reelLimit ?? 0) !== 0 ? <LuxFeature lx={lx} tag={plan.reelLimit < 0 ? 'Unlimited' : null}>{plan.reelLimit < 0 ? <><B>Unlimited reels</B> upload</> : <><B>{plan.reelLimit} {plan.reelLimit === 1 ? 'Reel' : 'Reels'}</B> upload free</>}</LuxFeature> : null}
+                        {<LuxFeature lx={lx} tag={plan.reelLimit < 0 ? 'Unlimited' : null}>{(plan.reelLimit ?? 0) === 0 ? <>Reel uploads <B>not included</B></> : plan.reelLimit < 0 ? <><B>Unlimited reels</B> upload</> : <><B>{plan.reelLimit} {plan.reelLimit === 1 ? 'Reel' : 'Reels'}</B> upload free</>}</LuxFeature>}
                         <LuxFeature lx={lx}>Ranking boost (<B>Level {th.weight}</B> Priority)</LuxFeature>
                         {plan.hasVerifiedTag ? <LuxFeature lx={lx} tag="Verified">Verified badge & trust seal</LuxFeature> : null}
                         {plan.bannerType && plan.bannerType !== 'none' ? <LuxFeature lx={lx} tag="Banner">{plan.bannerType} banner presence</LuxFeature> : null}
@@ -244,7 +244,7 @@ export default function PartnerSubscriptions() {
                       {/* Price option (selected-pill look) */}
                       <View style={{ borderRadius: 18, borderWidth: 1.5, borderColor: `rgba(${lx.glow},0.55)`, backgroundColor: `rgba(${lx.glow},0.1)`, paddingHorizontal: 14, paddingVertical: 9, flexDirection: 'row', alignItems: 'center' }}>
                         <View style={{ flex: 1 }}>
-                          <CT style={{ fontSize: 11, fontWeight: '700', color: lx.accent }}>{plan.durationDays} Days Subscription</CT>
+                          <CT style={{ fontSize: 11, fontWeight: '700', color: lx.accent }}>{plan.durationDays} {plan.durationDays === 1 ? 'Day' : 'Days'} Subscription</CT>
                           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
                             <CT style={{ fontSize: 22, fontWeight: '900', color: '#fff' }}>₹{plan.price.toLocaleString('en-IN')}</CT>
                             <CT style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginBottom: 4, flexShrink: 1 }}>{perMonth}</CT>

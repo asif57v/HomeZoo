@@ -42,6 +42,9 @@ export const reelService = {
 
     getReelById: (id) => api.get(`/reels/${id}`).then((r) => r.data),
 
+    /** Cities that have reels: { cities: [{ city, count }] } */
+    getCities: () => api.get('/reels/cities').then((r) => r.data),
+
     uploadReel: async (file, caption = '', category = 'General', extra = {}, onProgress = null) => {
         const isFileOrBlob = file instanceof Blob || file instanceof File || (file && file.size);
 

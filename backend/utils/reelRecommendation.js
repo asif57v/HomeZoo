@@ -12,6 +12,7 @@ export {
   resolveWatchPreferenceWeight,
   buildPersonalizedFeed,
   isNewReelUser,
+  listReelCities,
 } from '../services/reelRecommendationService.js';
 
 export {

@@ -5,6 +5,8 @@ import { offerService } from '../../services/apiService';
 import { Sparkles, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const toExternalUrl = (u) => { const s = String(u || "").trim(); if (!s) return ""; return /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s.replace(/^\/+/, "")}`; };
+
 const ExclusiveOffers = ({ offers: propOffers, loading: propLoading, city = '' }) => {
   const navigate = useNavigate();
   const [offers, setOffers] = useState(propOffers || []);
@@ -41,7 +43,7 @@ const ExclusiveOffers = ({ offers: propOffers, loading: propLoading, city = '' }
     if (offer.linkValue) {
       if (offer.linkType === 'CATEGORY') return navigate(`/search?category=${offer.linkValue}`);
       if (offer.linkType === 'PROPERTY') return navigate(`/hotel/${offer.linkValue}`);
-      if (offer.linkType === 'EXTERNAL_URL') return window.open(offer.linkValue, '_blank', 'noopener,noreferrer');
+      if (offer.linkType === 'EXTERNAL_URL') return window.open(toExternalUrl(offer.linkValue), '_blank', 'noopener,noreferrer');
     }
     navigate('/search');
   };

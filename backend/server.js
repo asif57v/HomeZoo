@@ -260,6 +260,15 @@ const connectWithRetry = async (retries = 5, delay = 5000) => {
         console.error('Property code backfill failed:', e.message);
       }
 
+      // Older reels without a city take it from their linked property (for the city picker on Reels)
+      try {
+        const { backfillReelCities } = await import('./services/reelRecommendationService.js');
+        const fixed = await backfillReelCities();
+        if (fixed) console.log(`📍 City set on ${fixed} existing reels`);
+      } catch (e) {
+        console.error('Reel city backfill failed:', e.message);
+      }
+
       // Start server only after successful DB connection
       server.listen(PORT, () => {
         console.log(`🚀 Server is running on port ${PORT}`);

@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, FlatList, TouchableOpacity, ActivityIndicator, Modal, ScrollView, Share, Alert, useWindowDimensions, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { View, FlatList, TouchableOpacity, ActivityIndicator, Modal, ScrollView, Share, Alert, Pressable, AppState, useWindowDimensions, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Plus, X, ArrowLeft, Compass, Video, Bookmark, Heart, Eye, Trash2, Building2, Sparkles } from 'lucide-react-native';
+import { Plus, X, ArrowLeft, Compass, Video, Bookmark, Heart, Eye, Trash2, Building2, Sparkles, MapPin, ChevronDown, Check } from 'lucide-react-native';
+import { getStoredLocation } from '../src/utils/userLocation';
 import ReelCard from '../src/components/reels/ReelCard';
 import ReelCommentsSheet from '../src/components/reels/ReelCommentsSheet';
 import { Text, Input, Sheet } from '../src/components/ui';
@@ -44,6 +45,11 @@ export default function ReelsPage() {
   const [feedLoading, setFeedLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  // City filter: by default the viewer's own city; '' = all cities
+  const [feedCity, setFeedCity] = useState(() => getStoredLocation().city || '');
+  const [reelCities, setReelCities] = useState([]);
+  const [cityMenuOpen, setCityMenuOpen] = useState(false);
+  const feedCityRef = useRef(feedCity);
   const [myReels, setMyReels] = useState([]);
   const [myLoading, setMyLoading] = useState(false);
   const [saved, setSaved] = useState([]);
@@ -59,6 +65,7 @@ export default function ReelsPage() {
   const [file, setFile] = useState(null);
   const [category, setCategory] = useState('General');
   const [propertyId, setPropertyId] = useState('');
+  const [uploadCity, setUploadCity] = useState('');
   const [userProps, setUserProps] = useState([]);
   const [durationSettings, setDurationSettings] = useState(null);
   const [quote, setQuote] = useState(null);
@@ -67,6 +74,17 @@ export default function ReelsPage() {
   const [paidMeta, setPaidMeta] = useState(null);
   // Reel uploads come with the subscription plan (admin sets how many per plan)
   const [reelQuota, setReelQuota] = useState(null);
+  const [quotaAlertOpen, setQuotaAlertOpen] = useState(false);
+
+  // Reels play only while this screen is actually in front: router.push keeps it mounted underneath
+  // (e.g. "Upgrade Plan" -> subscriptions, or a property page), so pause when it loses focus,
+  // when the app goes to the background, or while a sheet / popup covers the feed.
+  const isFocused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
 
   const feedRef = useRef([]);
   const viewReported = useRef(new Set());
@@ -75,10 +93,14 @@ export default function ReelsPage() {
 
   const loadFeed = useCallback(async (cursor = null) => {
     if (cursor) { loadingMoreRef.current = true; setLoadingMore(true); } else setFeedLoading(true);
+    let stale = false;
     try {
       const page = cursor ? Number(cursor) || 2 : 1;
       const exclude = (feedRef.current || []).map((r) => r._id).filter(Boolean).join(',');
-      const res = await reelService.getFeed({ page, limit: 10, ...(cursor ? { cursor: String(page) } : {}), ...(exclude ? { exclude } : {}) });
+      const cityAtStart = feedCityRef.current;
+      const res = await reelService.getFeed({ page, limit: 10, ...(cursor ? { cursor: String(page) } : {}), ...(exclude ? { exclude } : {}), ...(cityAtStart ? { filterCity: cityAtStart } : {}) });
+      // City was changed while this page was loading: drop the stale result (the new load owns the spinner)
+      if (cityAtStart !== feedCityRef.current) { stale = true; return; }
       let list = res.reels || [];
       if (cursor) {
         setFeed((prev) => { const seen = new Set(prev.map((r) => r._id)); const merged = [...prev]; list.forEach((r) => { if (r?._id && !seen.has(r._id)) { seen.add(r._id); merged.push(r); } }); return merged; });
@@ -92,14 +114,33 @@ export default function ReelsPage() {
         setFeed(list); setActiveIndex(0);
       }
       setNextCursor(res.nextCursor || null); setHasMore(!!res.hasMore);
-    } catch { toast.error('Failed to load reels feed'); } finally { setFeedLoading(false); loadingMoreRef.current = false; setLoadingMore(false); }
+    } catch { toast.error('Failed to load reels feed'); } finally { if (!stale) { setFeedLoading(false); loadingMoreRef.current = false; setLoadingMore(false); } }
   }, [params.reel]);
+
+  // (Re)load the feed whenever the city changes (also the first load)
+  useEffect(() => {
+    feedCityRef.current = feedCity;
+    feedRef.current = []; loadingMoreRef.current = false;
+    setFeed([]); setNextCursor(null); setHasMore(false); setLoadingMore(false); setActiveIndex(0);
+    loadFeed();
+  }, [feedCity, loadFeed]);
+
+  // City options: the viewer's own city first (even with no reels yet), then cities with reels
+  const cityOptions = useMemo(() => {
+    const own = getStoredLocation().city;
+    const list = [...reelCities];
+    const has = (c) => list.some((x) => x.city.toLowerCase() === String(c).toLowerCase());
+    if (own && !has(own)) list.unshift({ city: own, count: 0 });
+    if (feedCity && !has(feedCity)) list.unshift({ city: feedCity, count: 0 });
+    return list;
+  }, [reelCities, feedCity]);
+  const loadCities = () => reelService.getCities().then((r) => setReelCities(r.cities || [])).catch(() => {});
 
   const loadMy = useCallback(async () => { setMyLoading(true); try { const r = await reelService.getMyReels({ page: 1, limit: 30 }); setMyReels(r.reels || []); } catch { toast.error('Failed to load your reels'); } finally { setMyLoading(false); } }, []);
   const loadSaved = useCallback(async () => { setSavedLoading(true); try { const r = await reelService.getSavedReels(); setSaved(r.reels || []); } catch { toast.error('Failed to load saved reels'); } finally { setSavedLoading(false); } }, []);
 
   useEffect(() => {
-    loadFeed();
+    loadCities();
     api.get('/properties/my').then((r) => {
       const props = r.data?.properties || r.data?.hotels || [];
       if (props.length > 0) setUserProps(props); else api.get('/admin/properties').then((res) => setUserProps(res.data?.properties || [])).catch(() => {});
@@ -151,7 +192,7 @@ export default function ReelsPage() {
   }, []);
 
   // ---- upload
-  const resetUpload = () => { setCaption(''); setHashtags(''); setFile(null); setCategory('General'); setPropertyId(''); setQuote(null); setPaidPaymentId(null); setPaidMeta(null); setProgress(0); };
+  const resetUpload = () => { setCaption(''); setHashtags(''); setFile(null); setCategory('General'); setPropertyId(''); setUploadCity(''); setQuote(null); setPaidPaymentId(null); setPaidMeta(null); setProgress(0); };
   const refreshQuote = async (f) => {
     setQuoteLoading(true); setPaidPaymentId(null); setPaidMeta(null);
     try {
@@ -172,10 +213,15 @@ export default function ReelsPage() {
   };
   const showQuotaBlock = (q) => {
     const upgrade = q?.code === 'LIMIT_REACHED' || q?.code === 'NOT_IN_PLAN';
+    setQuotaAlertOpen(true); // pause the reel behind the popup
     Alert.alert(
       q?.code === 'LIMIT_REACHED' ? 'Reel limit reached' : 'Subscription required',
       q?.message || 'Reel upload is available only with a subscription plan.',
-      [{ text: 'Not now', style: 'cancel' }, { text: upgrade ? 'Upgrade Plan' : 'View Plans', onPress: () => router.push('/hotel/subscriptions') }]
+      [
+        { text: 'Not now', style: 'cancel', onPress: () => setQuotaAlertOpen(false) },
+        { text: upgrade ? 'Upgrade Plan' : 'View Plans', onPress: () => { setQuotaAlertOpen(false); router.push('/hotel/subscriptions'); } },
+      ],
+      { cancelable: true, onDismiss: () => setQuotaAlertOpen(false) }
     );
   };
   const chooseVideo = async () => {
@@ -185,7 +231,13 @@ export default function ReelsPage() {
     const f = await pickVideo();
     if (!f) return;
     if (f.size && f.size > MAX_SIZE_MB * 1024 * 1024) { toast.error(`Video must be under ${MAX_SIZE_MB}MB`); return; }
-    setFile(f); setUploadOpen(true); await refreshQuote(f);
+    setFile(f); setUploadCity((c) => c || getStoredLocation().city || ''); setUploadOpen(true); await refreshQuote(f);
+  };
+  // Linking a property moves the reel's location to that property's city
+  const pickProperty = (id) => {
+    setPropertyId(id);
+    const propCity = userProps.find((p) => p._id === id)?.address?.city;
+    if (propCity && String(propCity).trim()) setUploadCity(String(propCity).trim());
   };
   const payIfNeeded = async (q) => {
     if (!q?.requiresPayment || !(q.charge > 0)) return { durationPaymentId: null };
@@ -207,6 +259,8 @@ export default function ReelsPage() {
   const submitUpload = async () => {
     if (!file) { toast.error('Please select a video'); return; }
     if (uploading) return;
+    const reelCity = uploadCity.replace(/\s+/g, ' ').trim();
+    if (!reelCity) { toast.error('Please add the location (city) of this reel'); return; }
     setUploading(true);
     try {
       let q = quote || (await refreshQuote(file));
@@ -215,9 +269,12 @@ export default function ReelsPage() {
       let meta = {};
       if (!q.isProvisional && q.requiresPayment && q.charge > 0) meta = await payIfNeeded(q);
       setProgress(1);
-      const res = await reelService.uploadReel(file, caption.trim(), category, { propertyId: propertyId || undefined, hashtags: hashtags ? hashtags.split(',').map((h) => h.trim()) : [], ...meta }, (e) => { if (e.total) setProgress(Math.min(99, Math.round((e.loaded * 100) / e.total))); });
+      const res = await reelService.uploadReel(file, caption.trim(), category, { propertyId: propertyId || undefined, hashtags: hashtags ? hashtags.split(',').map((h) => h.trim()) : [], city: reelCity, ...meta }, (e) => { if (e.total) setProgress(Math.min(99, Math.round((e.loaded * 100) / e.total))); });
       const nr = { ...res.reel, likedByMe: false, savedByMe: false };
-      setFeed((p) => [nr, ...p]); setMyReels((p) => [nr, ...p]);
+      const newCity = String(nr.location?.city || reelCity).toLowerCase();
+      // Only add it to the feed on screen if it belongs to the city being viewed
+      if (!feedCityRef.current || feedCityRef.current.toLowerCase() === newCity) setFeed((p) => [nr, ...p]);
+      setMyReels((p) => [nr, ...p]); loadCities();
       setUploadOpen(false); resetUpload(); toast.success('Reel uploaded successfully!'); setTab('my'); loadReelQuota();
     } catch (err) {
       if (err?.response?.data?.code === 'REEL_SUBSCRIPTION_REQUIRED') {
@@ -267,7 +324,9 @@ export default function ReelsPage() {
     </View>
   );
 
-  const costLabel = quote?.requiresPayment && quote.charge > 0 ? (paidPaymentId ? 'Upload Reel' : `Pay ₹${quote.charge} & Upload`) : 'Upload Reel';
+  const canPlay = isFocused && appActive && !uploadOpen && !quotaAlertOpen && !cityMenuOpen;
+
+  const costLabel =quote?.requiresPayment && quote.charge > 0 ? (paidPaymentId ? 'Upload Reel' : `Pay ₹${quote.charge} & Upload`) : 'Upload Reel';
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -291,7 +350,7 @@ export default function ReelsPage() {
       <View style={{ flex: 1 }} onLayout={onFeedLayout}>
       {tab === 'discover' ? (
         feedLoading && feed.length === 0 ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator size="large" color="#3b93d6" /></View>
-        : feed.length === 0 ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}><Compass size={48} color="#3b93d6" style={{ marginBottom: 12 }} /><Text style={{ fontSize: 18, fontWeight: '700', color: '#fff' }}>No reels in feed yet</Text><Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4, textAlign: 'center' }}>Be the first to share a property tour reel.</Text><TouchableOpacity onPress={chooseVideo} style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#005CA8', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999 }}><Plus size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Create Reel</Text></TouchableOpacity></View>
+        : feed.length === 0 ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}><Compass size={48} color="#3b93d6" style={{ marginBottom: 12 }} /><Text style={{ fontSize: 18, fontWeight: '700', color: '#fff', textAlign: 'center' }}>{feedCity ? `No reels in ${feedCity} yet` : 'No reels in feed yet'}</Text><Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4, textAlign: 'center' }}>Be the first to share a property tour reel{feedCity ? ` from ${feedCity}` : ''}.</Text><TouchableOpacity onPress={chooseVideo} style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#005CA8', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999 }}><Plus size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Create Reel</Text></TouchableOpacity>{feedCity ? <TouchableOpacity onPress={() => setFeedCity('')} style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}><Text style={{ color: 'rgba(255,255,255,0.9)', fontWeight: '600', fontSize: 13 }}>See reels from all cities</Text></TouchableOpacity> : null}</View>
         : (
           <FlatList
             data={feed}
@@ -312,11 +371,20 @@ export default function ReelsPage() {
             onEndReached={() => { if (hasMore && nextCursor && !loadingMoreRef.current) loadFeed(nextCursor); }}
             ListFooterComponent={loadingMore ? <View style={{ height: 80, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color="#fff" /></View> : null}
             renderItem={({ item, index }) => (
-              <ReelCard reel={item} height={feedH} isActive={!modalReel && !commentReel ? activeIndex === index : activeIndex === index && !modalReel}
+              <ReelCard reel={item} height={feedH} isActive={canPlay && activeIndex === index && !modalReel}
                 onLikeToggle={onLike} onSaveToggle={onSave} onCommentClick={setCommentReel} onShareClick={onShare} onViewed={handleViewed} onNotInterested={onNotInterested} onDeleteReel={onDelete} />
             )}
           />
         )
+      ) : null}
+
+      {/* City picker: small pill in the top-left corner of the feed */}
+      {tab === 'discover' ? (
+        <TouchableOpacity onPress={() => setCityMenuOpen(true)} activeOpacity={0.8} style={{ position: 'absolute', top: 12, left: 12, zIndex: 20, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8, paddingRight: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', maxWidth: 180 }}>
+          <MapPin size={13} color="#fff" />
+          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12, fontWeight: '700', flexShrink: 1 }}>{feedCity || 'All cities'}</Text>
+          <ChevronDown size={13} color="#fff" />
+        </TouchableOpacity>
       ) : null}
 
       {tab === 'my' ? (
@@ -340,6 +408,27 @@ export default function ReelsPage() {
       ) : null}
       </View>
 
+      <Modal visible={cityMenuOpen} transparent animationType="fade" onRequestClose={() => setCityMenuOpen(false)} statusBarTranslucent>
+        <Pressable onPress={() => setCityMenuOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }}>
+          <View style={{ position: 'absolute', top: insets.top + barH + 48, left: 12, width: 230, maxHeight: 340, borderRadius: 12, backgroundColor: 'rgba(17,24,39,0.97)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', paddingVertical: 4, overflow: 'hidden' }}>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {[{ city: '', count: null }, ...cityOptions].map((opt) => {
+                const selected = (feedCity || '').toLowerCase() === opt.city.toLowerCase();
+                return (
+                  <TouchableOpacity key={opt.city || '__all'} onPress={() => { setCityMenuOpen(false); if (!selected) setFeedCity(opt.city); }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: selected ? 'rgba(255,255,255,0.1)' : 'transparent' }}>
+                    <Text numberOfLines={1} style={{ flexShrink: 1, color: selected ? '#fff' : 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: selected ? '700' : '500' }}>{opt.city || 'All cities'}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      {opt.count > 0 ? <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{opt.count}</Text> : null}
+                      {selected ? <Check size={14} color="#fff" /> : null}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+
       <Modal visible={!!modalReel} animationType="slide" onRequestClose={() => setModalReel(null)} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: '#000' }}>
           <SafeAreaView edges={['top']} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
@@ -349,7 +438,7 @@ export default function ReelsPage() {
               <TouchableOpacity onPress={() => setModalReel(null)}><X size={18} color="#fff" /></TouchableOpacity>
             </View>
           </SafeAreaView>
-          {modalReel ? <ReelCard reel={modalReel} height={winH - insets.top - 48} isActive onLikeToggle={onLike} onSaveToggle={onSave} onCommentClick={setCommentReel} onShareClick={onShare} onViewed={handleViewed} onNotInterested={onNotInterested} onDeleteReel={onDelete} /> : null}
+          {modalReel ? <ReelCard reel={modalReel} height={winH - insets.top - 48} isActive={canPlay} onLikeToggle={onLike} onSaveToggle={onSave} onCommentClick={setCommentReel} onShareClick={onShare} onViewed={handleViewed} onNotInterested={onNotInterested} onDeleteReel={onDelete} /> : null}
           <ReelCommentsSheet isOpen={!!commentReel && !!modalReel} onClose={() => setCommentReel(null)} reel={commentReel} onCommentAdded={onCommentCount} onCommentDeleted={(id) => onCommentCount(id, -1)} />
         </View>
       </Modal>
@@ -369,6 +458,19 @@ export default function ReelsPage() {
               <Text style={{ fontSize: 13, color: quote.ok === false ? colors.red600 : colors.gray600, marginTop: 2 }}>{quote.message || (quote.requiresPayment ? `Charge: ₹${quote.charge}` : 'Free upload')}</Text>
             </>) : <Text style={{ fontSize: 14, color: colors.gray500 }}>Select a video to see the charge.</Text>}
           </View>
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><MapPin size={14} color="#005CA8" /><Text style={{ fontSize: 12, fontWeight: '600', color: colors.gray700 }}>Location</Text></View>
+            <Input value={uploadCity} onChangeText={(t) => setUploadCity(t.slice(0, 80))} placeholder="City, e.g. Indore" autoCapitalize="words" style={{ borderWidth: 1, borderColor: colors.gray200, borderRadius: 12, padding: 12 }} />
+            {cityOptions.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingTop: 8 }}>
+                {cityOptions.slice(0, 15).map((c) => {
+                  const on = uploadCity.trim().toLowerCase() === c.city.toLowerCase();
+                  return <TouchableOpacity key={c.city} onPress={() => setUploadCity(c.city)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? '#005CA8' : colors.gray200, backgroundColor: on ? '#005CA8' : '#fff' }}><Text style={{ fontSize: 12, fontWeight: '600', color: on ? '#fff' : colors.gray600 }}>{c.city}</Text></TouchableOpacity>;
+                })}
+              </ScrollView>
+            ) : null}
+            <Text style={{ fontSize: 11, color: colors.gray400, marginTop: 6 }}>People in this city will see your reel first.</Text>
+          </View>
           <View><Text style={{ fontSize: 12, fontWeight: '600', color: colors.gray700, marginBottom: 6 }}>Caption</Text><Input value={caption} onChangeText={setCaption} multiline maxLength={500} placeholder="Describe your reel..." style={{ borderWidth: 1, borderColor: colors.gray200, borderRadius: 12, padding: 12, minHeight: 80, textAlignVertical: 'top' }} /></View>
           <View><Text style={{ fontSize: 12, fontWeight: '600', color: colors.gray700, marginBottom: 6 }}>Hashtags (comma separated)</Text><Input value={hashtags} onChangeText={setHashtags} placeholder="pg, indore, luxury" autoCapitalize="none" style={{ borderWidth: 1, borderColor: colors.gray200, borderRadius: 12, padding: 12 }} /></View>
           <View><Text style={{ fontSize: 14, fontWeight: '600', color: colors.gray700, marginBottom: 8 }}>Select Category</Text>
@@ -378,7 +480,7 @@ export default function ReelsPage() {
             <View><Text style={{ fontSize: 14, fontWeight: '600', color: colors.gray700, marginBottom: 8 }}>Link a property (optional)</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 <TouchableOpacity onPress={() => setPropertyId('')} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: !propertyId ? colors.gray900 : colors.gray200, backgroundColor: !propertyId ? colors.gray900 : '#fff' }}><Text style={{ fontSize: 12, color: !propertyId ? '#fff' : colors.gray600 }}>None</Text></TouchableOpacity>
-                {userProps.slice(0, 20).map((p) => <TouchableOpacity key={p._id} onPress={() => setPropertyId(p._id)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: propertyId === p._id ? colors.gray900 : colors.gray200, backgroundColor: propertyId === p._id ? colors.gray900 : '#fff', maxWidth: 220 }}><Text numberOfLines={1} style={{ fontSize: 12, color: propertyId === p._id ? '#fff' : colors.gray600 }}>{p.propertyName || p.name}</Text></TouchableOpacity>)}
+                {userProps.slice(0, 20).map((p) => <TouchableOpacity key={p._id} onPress={() => pickProperty(p._id)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: propertyId === p._id ? colors.gray900 : colors.gray200, backgroundColor: propertyId === p._id ? colors.gray900 : '#fff', maxWidth: 220 }}><Text numberOfLines={1} style={{ fontSize: 12, color: propertyId === p._id ? '#fff' : colors.gray600 }}>{p.propertyName || p.name}</Text></TouchableOpacity>)}
               </View>
             </View>
           ) : null}

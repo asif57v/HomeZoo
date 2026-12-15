@@ -135,7 +135,7 @@ export default function Home() {
                 />
               </View>
             ) : (
-              <View style={{ ...StyleSheet.absoluteFillObject, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }} pointerEvents="none">
+              <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]} pointerEvents="none">
                 <Image source={theme.art[0]} style={{ width: 240, height: 240, marginLeft: -64, transform: [{ translateY: -32 }] }} contentFit="cover" />
                 <Image source={theme.art[1]} style={{ width: 240, height: 240, marginRight: -64, transform: [{ translateY: -32 }] }} contentFit="cover" />
               </View>

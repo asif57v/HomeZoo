@@ -17,6 +17,7 @@ import {
   updateUserReelPreferences,
   resolveWatchPreferenceWeight,
   buildPersonalizedFeed,
+  listReelCities,
 } from '../utils/reelRecommendation.js';
 import PlatformSettings from '../models/PlatformSettings.js';
 import ReelDurationPayment from '../models/ReelDurationPayment.js';
@@ -578,8 +579,11 @@ export const uploadReel = async (req, res) => {
       }
     }
 
-    let city = req.body.city || propertyDoc?.address?.city || req.user.address?.city || null;
-    let state = req.body.state || propertyDoc?.address?.state || req.user.address?.state || null;
+    // Location picked on the upload form wins; else the linked property's city; else the uploader's own
+    const cleanPlace = (v) =>
+      v == null ? null : String(v).replace(/[\x00-\x1F\x7F]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || null;
+    let city = cleanPlace(req.body.city) || cleanPlace(propertyDoc?.address?.city) || cleanPlace(req.user.address?.city);
+    let state = cleanPlace(req.body.state) || cleanPlace(propertyDoc?.address?.state) || cleanPlace(req.user.address?.state);
     let locationObj = { city, state };
 
     if (req.body.lat && req.body.lng) {
@@ -680,6 +684,8 @@ export const getFeed = async (req, res) => {
     );
     const category = req.query.category || null;
     const city = req.query.city || null;
+    // filterCity: show only reels uploaded in that city (city picker on the Reels screen)
+    const cityFilter = req.query.filterCity ? String(req.query.filterCity).trim().slice(0, 80) : null;
     const lat = req.query.lat != null ? Number(req.query.lat) : null;
     const lng = req.query.lng != null ? Number(req.query.lng) : null;
 
@@ -700,10 +706,12 @@ export const getFeed = async (req, res) => {
       lat,
       lng,
       excludeIds,
+      cityFilter,
     });
 
     res.json({
       success: true,
+      city: cityFilter,
       reels: result.reels,
       page: result.page,
       limit: result.limit,
@@ -713,6 +721,19 @@ export const getFeed = async (req, res) => {
   } catch (err) {
     console.error('Reel feed error:', err);
     res.status(500).json({ success: false, message: err.message || 'Failed to load feed' });
+  }
+};
+
+/**
+ * GET /api/reels/cities
+ * Cities that have reels, for the city dropdown on the Reels screen: { cities: [{ city, count }] }
+ */
+export const getReelCities = async (req, res) => {
+  try {
+    res.json({ success: true, cities: await listReelCities() });
+  } catch (err) {
+    console.error('Reel cities error:', err);
+    res.status(500).json({ success: false, message: 'Failed to load reel cities' });
   }
 };
 

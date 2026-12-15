@@ -225,6 +225,17 @@ function basePublishedQuery(extra = {}) {
   return { status: { $nin: ['blocked', 'rejected'] }, ...extra };
 }
 
+function escapeRegex(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Exact, case-insensitive match on the reel's city (used by the city picker on the feed). */
+export function cityMatchClause(city) {
+  const c = normalizeCity(city);
+  if (!c) return {};
+  return { 'location.city': new RegExp(`^\\s*${escapeRegex(c)}\\s*$`, 'i') };
+}
+
 async function fetchPool(query, sort, limit, excludeObjectIds) {
   const q = { ...query };
   if (excludeObjectIds.length) {
@@ -248,14 +259,21 @@ async function fetchCandidates({
   excludeObjectIds,
   preferredCats,
   isColdStart,
+  cityFilter = null,
 }) {
   const pools = [];
+  // When a city is picked, every pool is limited to reels from that city
+  const cityClause = cityMatchClause(cityFilter);
+  const strictCity = Object.keys(cityClause).length > 0;
   const trendingSince = new Date(Date.now() - CFG.TRENDING_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
-  const categoryClause = categoryFilter && categoryFilter !== 'All' ? { category: categoryFilter } : {};
+  const categoryClause = {
+    ...(categoryFilter && categoryFilter !== 'All' ? { category: categoryFilter } : {}),
+    ...cityClause,
+  };
 
   // Location / city pool
-  if (cities.length) {
+  if (cities.length && !strictCity) {
     const cityRegexes = cities.map((c) => new RegExp(`^${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
     pools.push(
       fetchPool(
@@ -274,7 +292,7 @@ async function fetchCandidates({
 
   // GeoNear-ish: if we have coords, pull recent published and filter by distance later;
   // also query properties near user via Reel location 2dsphere when present.
-  if (userCoords?.lat != null && userCoords?.lng != null) {
+  if (!strictCity && userCoords?.lat != null && userCoords?.lng != null) {
     pools.push(
       Reel.find({
         ...basePublishedQuery(categoryClause),
@@ -301,7 +319,7 @@ async function fetchCandidates({
   if (preferredCats.length) {
     pools.push(
       fetchPool(
-        basePublishedQuery({ category: { $in: preferredCats } }),
+        basePublishedQuery({ ...cityClause, category: { $in: preferredCats } }),
         { createdAt: -1 },
         CFG.POOL_CATEGORY,
         excludeObjectIds
@@ -337,6 +355,7 @@ async function fetchCandidates({
   pools.push(
     fetchPool(
       basePublishedQuery({
+        ...cityClause,
         category: { $in: exploreCats.length ? exploreCats : REEL_CATEGORIES },
       }),
       { createdAt: -1 },
@@ -715,6 +734,7 @@ export async function buildPersonalizedFeed({
   lat = null,
   lng = null,
   excludeIds = [],
+  cityFilter = null,
 } = {}) {
   const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 20);
   const safePage = Math.max(parseInt(page, 10) || 1, 1);
@@ -739,6 +759,7 @@ export async function buildPersonalizedFeed({
     excludeObjectIds,
     preferredCats: coldStart ? [] : ctx.preferredCats,
     isColdStart: coldStart,
+    cityFilter,
   });
 
   if (!candidates.length) {
@@ -836,4 +857,47 @@ export async function buildPersonalizedFeed({
     nextCursor: hasMore ? String(safePage + 1) : null,
     meta: { coldStart, candidateCount: candidates.length },
   };
+}
+
+/**
+ * Cities that have published reels, most reels first: [{ city, count }].
+ * Case/space variants ("indore", "Indore ") are merged; the most common spelling is shown.
+ */
+export async function listReelCities() {
+  const rows = await Reel.aggregate([
+    { $match: basePublishedQuery({ 'location.city': { $type: 'string', $ne: '' } }) },
+    { $project: { city: { $trim: { input: '$location.city' } } } },
+    { $match: { city: { $ne: '' } } },
+    { $group: { _id: { key: { $toLower: '$city' }, name: '$city' }, count: { $sum: 1 } } },
+    { $sort: { count: -1 } },
+    { $group: { _id: '$_id.key', city: { $first: '$_id.name' }, count: { $sum: '$count' } } },
+    { $sort: { count: -1, city: 1 } },
+    { $limit: 200 },
+  ]);
+  return rows.map((r) => ({ city: r.city, count: r.count }));
+}
+
+/**
+ * One-time fix for older reels saved without a city: copy it from the linked property.
+ * Returns how many reels were updated.
+ */
+export async function backfillReelCities() {
+  const reels = await Reel.find({
+    property: { $ne: null },
+    $or: [{ 'location.city': { $exists: false } }, { 'location.city': null }, { 'location.city': '' }],
+  })
+    .select('property location')
+    .populate('property', 'address')
+    .lean();
+  let updated = 0;
+  for (const r of reels) {
+    const city = normalizeCity(r.property?.address?.city);
+    if (!city) continue;
+    const set = { 'location.city': city };
+    const state = normalizeCity(r.property?.address?.state);
+    if (state && !r.location?.state) set['location.state'] = state;
+    await Reel.updateOne({ _id: r._id }, { $set: set });
+    updated += 1;
+  }
+  return updated;
 }

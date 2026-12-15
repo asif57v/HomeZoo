@@ -29,6 +29,8 @@ const BAND = {
   dark: ['#020617', '#020617'],
 };
 const SPACING = { tight: 16, normal: 24, loose: 28 };
+const toExternalUrl = (u) => { const s = String(u || "").trim(); if (!s) return ""; return /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s.replace(/^\/+/, "")}`; };
+
 
 export const Band = ({ tone = 'white', spacing = 'normal', rounded = false, style, children }) => (
   <LinearGradient colors={BAND[tone] || BAND.white} style={[{ width: '100%', paddingVertical: SPACING[spacing], borderRadius: rounded ? 28 : 0 }, style]}>
@@ -125,7 +127,7 @@ export const BannerCarousel = ({ banners = [], loading, placement = 'HOME_TOP', 
       case 'OFFER':
         if (b.linkValue) { await Clipboard.setStringAsync(b.linkValue); setCopied(b.linkValue); toast.success(`Coupon code ${b.linkValue} copied!`); setTimeout(() => setCopied(null), 3000); }
         break;
-      case 'EXTERNAL_URL': if (b.linkValue) Linking.openURL(b.linkValue).catch(() => {}); break;
+      case 'EXTERNAL_URL': if (b.linkValue) Linking.openURL(toExternalUrl(b.linkValue)).catch(() => {}); break;
       default: break;
     }
   };
@@ -187,7 +189,7 @@ export const ExclusiveOffers = ({ offers = [], loading }) => {
     if (o.linkValue) {
       if (o.linkType === 'CATEGORY') return router.push({ pathname: '/search', params: { category: o.linkValue } });
       if (o.linkType === 'PROPERTY') return router.push({ pathname: '/property/[id]', params: { id: String(o.linkValue), from: `Offer · ${o.title || o.code || 'Exclusive offers'}` } });
-      if (o.linkType === 'EXTERNAL_URL') return Linking.openURL(o.linkValue).catch(() => {});
+      if (o.linkType === 'EXTERNAL_URL') return Linking.openURL(toExternalUrl(o.linkValue)).catch(() => {});
     }
     router.push('/search');
   };
@@ -413,7 +415,7 @@ const ReelItem = ({ reel, onPress, banded }) => {
       <View style={{ width: w, height: w * 1.78, borderRadius: 16, overflow: 'hidden', backgroundColor: banded ? '#fff' : colors.gray200, shadowColor: '#0f172a', shadowOpacity: 0.1, shadowRadius: 8, elevation: 3 }}>
         <Image source={{ uri: reel.thumbnailUrl || 'https://via.placeholder.com/150x266?text=Reel' }} style={StyleSheet.absoluteFill} contentFit="cover" />
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.4)']} style={StyleSheet.absoluteFill} />
-        <View style={{ ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
           <View style={{ backgroundColor: 'rgba(0,0,0,0.25)', padding: 8, borderRadius: 999 }}><Play size={20} color="#fff" fill="#fff" /></View>
         </View>
       </View>

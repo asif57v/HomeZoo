@@ -619,12 +619,12 @@ const PartnerSubscriptions = () => {
                                 const lx = LUX[theme.weight] || LUX[1];
                                 const perMonth = plan.durationDays > 30
                                     ? `≈ ₹${Math.round((plan.price / plan.durationDays) * 30).toLocaleString('en-IN')} / month`
-                                    : isSilver ? 'Affordable entry for local listing' : '30-day listing & inquiries';
+                                    : isSilver ? 'Affordable entry for local listing' : `${plan.durationDays}-day listing & inquiries`;
                                 const rgba = (a) => `rgba(${lx.glow},${a})`;
                                 const features = [
-                                    { key: 'props', text: <>Up to <b className="font-black text-white">{plan.maxProperties} properties</b> listed</> },
+                                    { key: 'props', text: <>Up to <b className="font-black text-white">{plan.maxProperties} {plan.maxProperties === 1 ? 'property' : 'properties'}</b> listed</> },
                                     { key: 'leads', text: <><b className="font-black text-white">{plan.leadCap > 0 ? `${plan.leadCap} Leads` : 'Unlimited leads'}</b> / month</>, tag: plan.leadCap === 0 ? 'Unlimited' : null },
-                                    (plan.reelLimit ?? 0) !== 0 && { key: 'reels', text: plan.reelLimit < 0 ? <><b className="font-black text-white">Unlimited reels</b> upload</> : <><b className="font-black text-white">{plan.reelLimit} {plan.reelLimit === 1 ? 'Reel' : 'Reels'}</b> upload free</>, tag: plan.reelLimit < 0 ? 'Unlimited' : null },
+                                    { key: 'reels', text: (plan.reelLimit ?? 0) === 0 ? <>Reel uploads <b className="font-black text-white">not included</b></> : plan.reelLimit < 0 ? <><b className="font-black text-white">Unlimited reels</b> upload</> : <><b className="font-black text-white">{plan.reelLimit} {plan.reelLimit === 1 ? 'Reel' : 'Reels'}</b> upload free</>, tag: plan.reelLimit < 0 ? 'Unlimited' : null },
                                     { key: 'rank', text: <>Ranking boost (<b className="font-black text-white">Level {theme.weight}</b> Priority)</> },
                                     plan.hasVerifiedTag && { key: 'ver', text: 'Verified badge & trust seal', tag: 'Verified' },
                                     plan.bannerType && plan.bannerType !== 'none' && { key: 'ban', text: <span className="capitalize">{plan.bannerType} banner presence</span>, tag: 'Banner' },
@@ -707,7 +707,7 @@ const PartnerSubscriptions = () => {
                                             {/* Price option (selected-pill look) */}
                                             <div className="rounded-[18px] px-4 py-2.5 flex items-center" style={{ border: `1.5px solid ${rgba(0.55)}`, background: rgba(0.1) }}>
                                                 <div className="flex-1 min-w-0">
-                                                    <p className="text-[11px] font-bold" style={{ color: lx.accent }}>{plan.durationDays} Days Subscription</p>
+                                                    <p className="text-[11px] font-bold" style={{ color: lx.accent }}>{plan.durationDays} {plan.durationDays === 1 ? 'Day' : 'Days'} Subscription</p>
                                                     <div className="flex items-end gap-2">
                                                         <span className="text-[22px] font-black text-white leading-tight">₹{plan.price.toLocaleString('en-IN')}</span>
                                                         <span className="text-[10px] text-white/60 mb-1 truncate">{perMonth}</span>

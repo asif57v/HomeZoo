@@ -19,7 +19,11 @@ import {
   ExternalLink,
   Sparkles,
   Crown,
+  MapPin,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
+import { getStoredLocation } from '../../utils/userLocation';
 import ReelCard from '../../components/reels/ReelCard';
 import ReelCommentsSheet from '../../components/reels/ReelCommentsSheet';
 import { reelService } from '../../services/reelService';
@@ -47,6 +51,20 @@ export default function ReelsPage() {
   const [feedLoadingMore, setFeedLoadingMore] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
+  // City filter: by default the viewer's own city; '' = all cities
+  const [feedCity, setFeedCity] = useState(() => getStoredLocation().city || '');
+  const [reelCities, setReelCities] = useState([]);
+  const [cityMenuOpen, setCityMenuOpen] = useState(false);
+  const feedCityRef = useRef(feedCity);
+
+  // Pause reels while the page is hidden (another browser tab, or the app minimised)
+  const [pageVisible, setPageVisible] = useState(() => typeof document === 'undefined' || !document.hidden);
+  useEffect(() => {
+    const onVisibility = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   // My Reels State
   const [myReels, setMyReels] = useState([]);
   const [myLoading, setMyLoading] = useState(false);
@@ -71,6 +89,7 @@ export default function ReelsPage() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState('General');
   const [selectedPropertyId, setSelectedPropertyId] = useState('');
+  const [uploadCity, setUploadCity] = useState('');
   const [userProperties, setUserProperties] = useState([]);
   const [durationSettings, setDurationSettings] = useState(null);
   // Reel uploads come with the subscription plan (admin sets how many per plan)
@@ -116,16 +135,24 @@ export default function ReelsPage() {
     } else {
       setFeedLoading(true);
     }
+    let stale = false;
     try {
       const page = cursor ? Number(cursor) || 2 : 1;
       const existing = feedReelsRef.current || [];
       const exclude = existing.map((r) => r._id).filter(Boolean).join(',');
+      const cityAtStart = feedCityRef.current;
       const res = await reelService.getFeed({
         page,
         limit: 10,
         ...(cursor ? { cursor: String(page) } : {}),
         ...(exclude ? { exclude } : {}),
+        ...(cityAtStart ? { filterCity: cityAtStart } : {}),
       });
+      // City was changed while this page was loading: drop the stale result (the new load owns the spinner)
+      if (cityAtStart !== feedCityRef.current) {
+        stale = true;
+        return;
+      }
       let list = res.reels || [];
 
       if (cursor) {
@@ -171,9 +198,11 @@ export default function ReelsPage() {
       console.error('Feed load error', err);
       toast.error('Failed to load reels feed');
     } finally {
-      setFeedLoading(false);
-      loadingMoreRef.current = false;
-      setFeedLoadingMore(false);
+      if (!stale) {
+        setFeedLoading(false);
+        loadingMoreRef.current = false;
+        setFeedLoadingMore(false);
+      }
     }
   }, []);
 
@@ -205,9 +234,40 @@ export default function ReelsPage() {
     }
   }, []);
 
+  // (Re)load the feed whenever the city changes (also the first load)
+  useEffect(() => {
+    feedCityRef.current = feedCity;
+    feedReelsRef.current = [];
+    loadingMoreRef.current = false;
+    setFeedLoadingMore(false);
+    setFeedReels([]);
+    setFeedNextCursor(null);
+    setFeedHasMore(false);
+    setActiveIndex(0);
+    if (feedContainerRef.current) feedContainerRef.current.scrollTop = 0;
+    loadFeed();
+  }, [feedCity, loadFeed]);
+
+  // Cities that have reels, for the city dropdown and the upload form
+  useEffect(() => {
+    reelService
+      .getCities()
+      .then((res) => setReelCities(res.cities || []))
+      .catch(() => {});
+  }, []);
+
+  // City options: the viewer's own city first (even with no reels yet), then cities with reels
+  const cityOptions = useMemo(() => {
+    const own = getStoredLocation().city;
+    const list = [...reelCities];
+    const has = (c) => list.some((x) => x.city.toLowerCase() === String(c).toLowerCase());
+    if (own && !has(own)) list.unshift({ city: own, count: 0 });
+    if (feedCity && !has(feedCity)) list.unshift({ city: feedCity, count: 0 });
+    return list;
+  }, [reelCities, feedCity]);
+
   // Initial load based on tab
   useEffect(() => {
-    loadFeed();
     if (!isLoggedIn()) return;
     // Load property options for linking
     api
@@ -414,6 +474,7 @@ export default function ReelsPage() {
     setSelectedFile(null);
     setSelectedCategory('General');
     setSelectedPropertyId('');
+    setUploadCity('');
     setVideoDurationSec(null);
     setDurationQuote(null);
     setPaidDurationPaymentId(null);
@@ -421,6 +482,19 @@ export default function ReelsPage() {
     setShowUnlockModal(false);
     setUploadProgress(0);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  // Reel location: prefilled with the viewer's city when the form opens
+  useEffect(() => {
+    if (uploadOpen) setUploadCity((c) => c || getStoredLocation().city || '');
+  }, [uploadOpen]);
+
+  // Linking a property moves the reel's location to that property's city
+  const handlePropertyLinkChange = (id) => {
+    setSelectedPropertyId(id);
+    const prop = userProperties.find((p) => p._id === id);
+    const propCity = prop?.address?.city && String(prop.address.city).trim();
+    if (propCity) setUploadCity(propCity);
   };
 
   const validateVideoFile = (file) => {
@@ -654,6 +728,11 @@ export default function ReelsPage() {
       return;
     }
     if (!validateVideoFile(file)) return;
+    const reelCity = uploadCity.replace(/\s+/g, ' ').trim();
+    if (!reelCity) {
+      toast.error('Please add the location (city) of this reel');
+      return;
+    }
 
     setUploading(true);
     try {
@@ -683,6 +762,7 @@ export default function ReelsPage() {
         {
           propertyId: selectedPropertyId || undefined,
           hashtags: uploadHashtags ? uploadHashtags.split(',').map((h) => h.trim()) : [],
+          city: reelCity,
           ...paymentMeta,
         },
         (progressEvent) => {
@@ -694,8 +774,13 @@ export default function ReelsPage() {
       );
 
       const newReel = { ...res.reel, likedByMe: false, savedByMe: false };
-      setFeedReels((prev) => [newReel, ...prev]);
+      const newCity = newReel.location?.city || reelCity;
+      // Only add it to the feed on screen if it belongs to the city being viewed
+      if (!feedCityRef.current || feedCityRef.current.toLowerCase() === String(newCity).toLowerCase()) {
+        setFeedReels((prev) => [newReel, ...prev]);
+      }
       setMyReels((prev) => [newReel, ...prev]);
+      reelService.getCities().then((r) => setReelCities(r.cities || [])).catch(() => {});
       setUploadOpen(false);
       resetUploadForm();
       toast.success('Reel uploaded successfully!');
@@ -877,6 +962,55 @@ export default function ReelsPage() {
         {/* 1. DISCOVER TAB */}
         {activeTab === 'discover' && (
           <>
+            {/* City picker: small pill in the top-left corner of the feed */}
+            <div className="absolute top-[4.25rem] left-3 z-[60]">
+              <button
+                type="button"
+                onClick={() => setCityMenuOpen((o) => !o)}
+                className="flex items-center gap-1 pl-2 pr-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-xs font-bold shadow-md max-w-[11rem]"
+                aria-haspopup="listbox"
+                aria-expanded={cityMenuOpen}
+              >
+                <MapPin size={13} className="shrink-0" />
+                <span className="truncate">{feedCity || 'All cities'}</span>
+                <ChevronDown size={13} className={`shrink-0 transition-transform ${cityMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {cityMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-[-1]" onClick={() => setCityMenuOpen(false)} />
+                  <div
+                    role="listbox"
+                    className="mt-2 w-56 max-h-72 overflow-y-auto no-scrollbar rounded-xl bg-gray-900/95 backdrop-blur-md border border-white/10 shadow-xl py-1"
+                  >
+                    {[{ city: '', count: null }, ...cityOptions].map((opt) => {
+                      const selected = (feedCity || '').toLowerCase() === opt.city.toLowerCase();
+                      return (
+                        <button
+                          key={opt.city || '__all'}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => {
+                            setCityMenuOpen(false);
+                            if (!selected) setFeedCity(opt.city);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 text-left text-sm ${
+                            selected ? 'text-white font-bold bg-white/10' : 'text-white/80 hover:bg-white/5'
+                          }`}
+                        >
+                          <span className="truncate">{opt.city || 'All cities'}</span>
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            {opt.count > 0 && <span className="text-[11px] text-white/45">{opt.count}</span>}
+                            {selected && <Check size={14} />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+
             {feedLoading && feedReels.length === 0 ? (
               <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)]">
                 <Loader2 size={36} className="text-emerald-500 animate-spin" />
@@ -884,9 +1018,11 @@ export default function ReelsPage() {
             ) : feedReels.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center min-h-[calc(100vh-3.5rem)] text-white p-6">
                 <Compass size={48} className="text-emerald-500 mb-3 opacity-80" />
-                <p className="text-lg font-bold">No reels in feed yet</p>
+                <p className="text-lg font-bold text-center">
+                  {feedCity ? `No reels in ${feedCity} yet` : 'No reels in feed yet'}
+                </p>
                 <p className="text-xs text-white/70 mt-1 text-center">
-                  Be the first to share a property tour reel.
+                  Be the first to share a property tour reel{feedCity ? ` from ${feedCity}` : ''}.
                 </p>
                 <button
                   type="button"
@@ -896,6 +1032,15 @@ export default function ReelsPage() {
                   <Plus size={18} />
                   Create Reel
                 </button>
+                {feedCity && (
+                  <button
+                    type="button"
+                    onClick={() => setFeedCity('')}
+                    className="mt-3 px-5 py-2 rounded-xl border border-white/20 text-white/90 text-sm font-semibold hover:bg-white/10"
+                  >
+                    See reels from all cities
+                  </button>
+                )}
               </div>
             ) : (
               <div
@@ -911,7 +1056,14 @@ export default function ReelsPage() {
                   >
                     <ReelCard
                       reel={reel}
-                      isActive={!selectedReelForModal && activeIndex === index}
+                      isActive={
+                        pageVisible &&
+                        !selectedReelForModal &&
+                        !uploadOpen &&
+                        !quotaBlock &&
+                        !cityMenuOpen &&
+                        activeIndex === index
+                      }
                       onLikeToggle={handleLikeToggle}
                       onSaveToggle={handleSaveToggle}
                       onCommentClick={handleCommentClick}
@@ -1170,7 +1322,7 @@ export default function ReelsPage() {
           <div className="w-full flex-1 min-h-0 pt-14">
             <ReelCard
               reel={selectedReelForModal}
-              isActive={true}
+              isActive={pageVisible}
               onLikeToggle={handleLikeToggle}
               onSaveToggle={handleSaveToggle}
               onCommentClick={handleCommentClick}
@@ -1336,7 +1488,7 @@ export default function ReelsPage() {
                   </label>
                   <select
                     value={selectedPropertyId}
-                    onChange={(e) => setSelectedPropertyId(e.target.value)}
+                    onChange={(e) => handlePropertyLinkChange(e.target.value)}
                     className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 bg-white"
                   >
                     <option value="">-- No Property Link --</option>
@@ -1348,6 +1500,29 @@ export default function ReelsPage() {
                   </select>
                 </div>
               )}
+
+              {/* Location (city) — viewers in this city see the reel by default */}
+              <div>
+                <label className="text-sm font-semibold text-gray-700 mb-1.5 flex items-center gap-1.5">
+                  <MapPin size={16} className="text-emerald-600" />
+                  Location
+                </label>
+                <input
+                  type="text"
+                  value={uploadCity}
+                  onChange={(e) => setUploadCity(e.target.value.slice(0, 80))}
+                  list="reel-city-options"
+                  placeholder="City, e.g. Indore"
+                  autoComplete="off"
+                  className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 bg-white"
+                />
+                <datalist id="reel-city-options">
+                  {cityOptions.map((c) => (
+                    <option key={c.city} value={c.city} />
+                  ))}
+                </datalist>
+                <p className="text-xs text-gray-400 mt-1">People in this city will see your reel first.</p>
+              </div>
 
               {/* Caption Input */}
               <div>

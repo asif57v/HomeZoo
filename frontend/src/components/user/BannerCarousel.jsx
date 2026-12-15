@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ArrowUpRight, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const toExternalUrl = (u) => { const s = String(u || "").trim(); if (!s) return ""; return /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s.replace(/^\/+/, "")}`; };
+
 const BannerCarousel = ({
   banners = [],
   loading = false,
@@ -88,7 +90,7 @@ const BannerCarousel = ({
         break;
       case 'EXTERNAL_URL':
         if (banner.linkValue) {
-          window.open(banner.linkValue, '_blank', 'noopener,noreferrer');
+          window.open(toExternalUrl(banner.linkValue), '_blank', 'noopener,noreferrer');
         }
         break;
       default:
